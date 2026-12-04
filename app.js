@@ -1970,7 +1970,7 @@ function viewWeight() {
     ${viewWeightChart()}
     <div class="inrow"><input id="kg" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Peso ${deDay(ui.logDay || 0)} (kg)"><button class="btn primary" data-act="logWeight">Apuntar</button></div>
     ${when(w.goal == null || ui.editing, `<div class="inrow"><input id="goal" type="number" inputmode="decimal" step="0.5" min="30" max="250" placeholder="Peso objetivo (kg)" value="${w.goal ?? ''}"><button class="btn" data-act="setGoal">${w.goal == null ? 'Fijar objetivo' : 'Cambiar objetivo'}</button></div>`)}
-    <p class="hint">${w.start == null ? 'El primer peso que apuntes queda como peso inicial.' : 'Pésate siempre en las mismas condiciones, por ejemplo al levantarte.'}</p></section>`;
+    ${when(w.start == null, '<p class="hint">El primer peso que apuntes queda como peso inicial.</p>')}</section>`;
 }
 // ---------- Entrenar: empezar ahora, apuntar uno ya hecho y lo último que has hecho ----------
 const ACTIVITIES = ['Baile', 'Correr', 'Fútbol', 'Pádel', 'Gimnasio', 'Yoga', 'Natación', 'Bici', 'Caminar', 'Boxeo', 'Escalada', 'Skate'];
@@ -1984,11 +1984,8 @@ function sessionLine(se) {
 function viewTraining() {
   const week = new Set(weekDays().map(d => d.key)), dayName = dayWord(ui.logDay || 0), trainedDay = S.train.includes(logDate());
   const recent = S.sessions.slice(-6).reverse();
-  return html`<section class="panel nofold train-panel"><h3>Entrenar <span class="label">XP por tiempo e intensidad</span></h3>
+  return html`<section class="panel nofold train-panel"><h3>Tus entrenos</h3>
     <div class="trio"><div><b>${S.train.length}</b><span>Total</span></div><div><b>${S.train.filter(k => week.has(k)).length}</b><span>Esta semana</span></div><div><b>${streak()}</b><span>Días seguidos</span></div></div>
-    <div class="train-cta"><button class="btn primary" data-act="openStart">${GLYPH.play} Entrenar ahora</button><button class="btn dark" data-act="openLog">✏️ Apuntar uno hecho</button></div>
-    <p class="hint">«Entrenar ahora» te guía serie a serie con descansos. «Apuntar uno hecho» es para lo que ya hiciste: una rutina, 40 min de baile, un partido…</p>
-    <p class="hint">La XP va por <b>minutos e intensidad</b> (1 h de comba da mucho más que 20 min caminando) y cada récord suma +${XP.record}. Puedes entrenar varias veces al día: a partir de 60 XP en un día, lo demás cuenta la mitad.</p>
     ${when(recent.length, html`<div class="stack-s"><span class="label">Últimos entrenos</span><ul class="hist sess-hist">${recent.map(se => `<li><b>${esc(se.rname || 'Entreno')}</b><span>${shortDate(se.d)}${sessionLine(se) ? ' · ' + sessionLine(se) : ''}${se.note ? ' · ' + esc(se.note) : ''}${se.d >= TRAIN_CUTOFF ? ` · +${sessionXP(se)} XP` : ''}</span>${confirmBtn('deleteSession', se.id, 'Borrar')}</li>`)}</ul></div>`)}
     <button class="link-btn" data-act="toggleTrainedToday">${trainedDay ? `${dayName[0].toUpperCase() + dayName.slice(1)} ya cuenta como entrenado · quitar` : `Solo marcar ${dayName} como entrenado, sin detalles`}</button></section>`;
 }
@@ -2127,7 +2124,6 @@ function viewRoutines() {
   return html`<section class="panel"><h3>Rutinas <span class="label">+${XP.record} XP por récord</span></h3>
     ${S.routines.length ? `<ul class="rt-list">${rows}</ul>` : '<p class="hint">No tienes rutinas todavía.</p>'}
     <button class="btn wide" data-act="openRoutineTpl">+ Añadir rutina</button>
-    <p class="hint">Toca una rutina para ver sus ejercicios antes de empezar, o para editarla.</p>
     ${when(cloud.user, `<button class="link-btn" data-act="toggleShareRoutines">${S.shareRoutines === false ? 'Tus rutinas son privadas · compartirlas con tus amigos' : 'Tus amigos pueden ver y copiar tus rutinas · hacerlas privadas'}</button>`)}</section>`;
 }
 /** Pantalla de una rutina: ver qué toca hoy, empezar, apuntarla hecha o editarla. */
@@ -2430,7 +2426,7 @@ function viewBoss(c) {
   const hp = Math.round(b.hp * 100), weak = !b.defeated && hp === 0;
   const msg = b.defeated ? 'Derrotado. Campaña superada.'
     : weak ? 'Sin vida. Ahora te toca rematarlo en el último nivel.'
-    : `Cada misión de los niveles anteriores le quita vida. ${b.left === 1 ? 'Queda 1' : 'Quedan ' + b.left}.`;
+    : `${b.left === 1 ? 'Queda 1 misión' : 'Quedan ' + b.left + ' misiones'} para dejarlo sin vida.`;
   return html`<section class="boss ${b.defeated ? 'defeated' : ''} ${weak ? 'weak' : ''} ${ui.bossHit === c.id ? 'hit' : ''}">
     <img src="${IMG.boss}" alt="">
     <div class="txt"><span class="label">${esc(b.level.name)}</span><b>${esc(b.target || 'El jefe')}</b>
@@ -2473,7 +2469,36 @@ function viewCampaign(c) {
     <div class="row"><span class="big num">${pct(p)}%</span>
       <div class="edit-row">${when(ui.editing && S.campaigns.length > 1, `<button class="btn danger on-color" data-act="deleteCampaign">${ui.armed === c.id ? '¿Borrar campaña?' : 'Borrar'}</button>`)}<button class="btn dark" data-act="toggleEditing">${ui.editing ? 'Listo' : 'Editar'}</button></div></div>
     ${bar(p)}</section>
-    ${viewDayCheck(c)}${when(!inSession, viewBoss(c))}${when(c.tracker === 'body', viewBody())}${when(!inSession, viewMap(c))}`;
+    ${when(c.tracker === 'body', viewTrainQuick())}${viewDayCheck(c)}
+    ${viewMap(c)}${when(c.tracker === 'body', viewRoutines())}
+    ${when(c.tracker === 'body' || boss(c), '<h2 class="sec-t stats-t">Tu progreso</h2>')}${viewBoss(c)}${when(c.tracker === 'body', viewWeight() + viewTraining())}
+    ${viewCampaignInfo(c)}`;
+}
+/** Todo lo que explica cómo va la campaña, recogido en un desplegable al final. */
+function viewCampaignInfo(c) {
+  const body = c.tracker === 'body';
+  const items = [
+    ['🗺️ Niveles y misiones', 'Cada nivel tiene sus misiones. Al completarlas se abre el siguiente. Las misiones de «Veces» suman un poco cada vez que les das a +, aunque no las acabes.'],
+    boss(c) && ['👾 El jefe final', 'Cada misión que completas de los niveles anteriores le quita vida. Cuando llega a 0, te toca rematarlo en el último nivel.'],
+    body && ['🏋️ Entrenar ahora o apuntar', '«Entrenar ahora» te guía serie a serie con descansos. «Ya lo he hecho» es para lo que ya hiciste: una rutina, una clase de boxeo, 40 min de baile, un partido…'],
+    body && ['⚡ XP de los entrenos', `Va por minutos e intensidad (1 h de comba da mucho más que 20 min caminando) y cada récord suma +${XP.record}. Puedes entrenar varias veces al día: a partir de 60 XP en un día, lo demás cuenta la mitad.`],
+    body && ['📋 Rutinas', 'Toca una rutina para ver qué toca hoy, empezarla o editarla. Las clases (como boxeo) solo piden el tiempo. Con «Entreno libre» puedes ir añadiendo ejercicios sin rutina.'],
+    body && ['⚖️ Peso', 'El primer peso que apuntes queda como inicial. Pésate siempre en las mismas condiciones, por ejemplo al levantarte.'],
+    ['✏️ Editar', 'Con «Editar» arriba puedes cambiar niveles, misiones y el nombre de la campaña.'],
+  ].filter(Boolean);
+  return html`<details class="panel c-info"><summary>ℹ️ Cómo funciona</summary><dl>${items.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></details>`;
+}
+/** Lo primero que se ve en Físico: entrenar ya, o apuntar algo hecho con un toque. */
+function viewTrainQuick() {
+  const date = logDate(), done = S.train.includes(date), dayName = dayWord(ui.logDay || 0);
+  const todays = S.sessions.filter(se => se.d === date);
+  const lastUse = r => { const se = [...S.sessions].reverse().find(x => x.routine === r.id); return se ? se.d : ''; };
+  const rts = S.routines.filter(r => !r.other).sort((a, b) => (lastUse(b) > lastUse(a) ? 1 : lastUse(b) < lastUse(a) ? -1 : 0));
+  const status = todays.length ? `${dayName[0].toUpperCase() + dayName.slice(1)}: ${todays.map(se => esc(se.rname || 'Entreno')).join(', ')} ✓` : done ? `${dayName[0].toUpperCase() + dayName.slice(1)} ya cuenta como entrenado ✓` : `${dayName[0].toUpperCase() + dayName.slice(1)} aún no has entrenado`;
+  return html`<section class="panel nofold tq"><p class="tq-status ${done ? 'ok' : ''}">${status}</p>
+    <div class="tq-btns"><button class="btn primary" data-act="openStart">${GLYPH.play}<span><b>Entrenar ahora</b><small>Te guía serie a serie</small></span></button>
+      <button class="btn dark" data-act="openLog">✏️<span><b>Ya lo he hecho</b><small>Apunta una rutina o actividad</small></span></button></div>
+    ${when(rts.length, `<span class="label">Apuntar rápido</span><div class="tq-chips">${rts.map(r => `<button class="chip-btn" data-act="openLog" data-id="${r.id}">${r.clase ? '🥊 ' : ''}${esc(r.name)}</button>`).join('')}</div>`)}</section>`;
 }
 
 function render() {

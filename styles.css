@@ -1114,3 +1114,28 @@ body.sheet-open .nav{opacity:0;pointer-events:none;transform:translate(-50%,140%
 .clase-plan form.inrow{display:flex;gap:6px;width:100%;align-items:center}
 .clase-plan form.inrow input{flex:1;min-width:0}
 .clase-plan form.inrow input.mins{flex:none;width:52px;text-align:center}
+
+/* Físico: acciones arriba */
+.tq{display:flex;flex-direction:column;gap:10px}
+.tq-status{margin:0;font-size:14px;font-weight:600;color:var(--muted)}
+.tq-status.ok{color:inherit}
+.tq-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tq-btns .btn{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;padding:14px;border-radius:20px;min-height:74px;font-size:20px;line-height:1}
+.tq-btns .btn svg{flex:none;width:20px;height:20px}
+.tq-btns .btn span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.tq-btns .btn b{font-size:15px;line-height:1.15}
+.tq-btns .btn small{font-size:11.5px;font-weight:500;opacity:.7;line-height:1.2}
+.tq-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;margin:0 -2px}
+.tq-chips::-webkit-scrollbar{display:none}
+.tq-chips .chip-btn{flex:none;white-space:nowrap}
+details.how summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);padding:4px 0}
+details.how p{margin-top:6px}
+
+.stats-t{margin-top:8px}
+details.c-info summary{cursor:pointer;font-weight:700;font-size:15px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.c-info summary::-webkit-details-marker{display:none}
+details.c-info summary::after{content:"＋";font-weight:700;opacity:.6}
+details.c-info[open] summary::after{content:"－"}
+details.c-info dl{margin:12px 0 0;display:flex;flex-direction:column;gap:4px}
+details.c-info dt{font-weight:700;font-size:14px;margin-top:8px}
+details.c-info dd{margin:0;font-size:13.5px;line-height:1.45;color:var(--muted)}
