@@ -1106,3 +1106,11 @@ body.sheet-open .nav{opacity:0;pointer-events:none;transform:translate(-50%,140%
 .look-preview .draft-thumb.text{width:auto;background:rgba(0,0,0,.6);color:#fff}
 .node-me.ill{width:58px;filter:drop-shadow(0 4px 3px rgba(0,0,0,.2))}
 .item img[src*="items3d"],.mini-items img[src*="items3d"],.lv-opts img[src*="items3d"]{image-rendering:auto}
+
+/* Clases (boxeo...) */
+.clase-plan{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.clase-plan li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--bg)}
+.clase-plan li b{font-size:13px;color:var(--muted);white-space:nowrap}
+.clase-plan form.inrow{display:flex;gap:6px;width:100%;align-items:center}
+.clase-plan form.inrow input{flex:1;min-width:0}
+.clase-plan form.inrow input.mins{flex:none;width:52px;text-align:center}

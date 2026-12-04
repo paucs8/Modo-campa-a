@@ -282,9 +282,15 @@ function defaultRoutines() {
     { id: uid(), name: 'Gimnasio B', exercises: [exercise('Peso muerto rumano', 3, 8, 12), exercise('Press militar', 3, 8, 12), exercise('Jalón al pecho', 3, 8, 12), exercise('Extensión de tríceps', 2, 10, 15, 'peso', 1)] },
   ];
 }
+const claseMins = r => (r.clase.plan || []).reduce((a, b) => a + (+b[1] || 0), 0);
+/** Clase guardada: la última duración que apuntaste o, si no, la suma del plan. */
+const claseDefault = r => { const last = [...S.sessions].reverse().find(x => x.routine === r.id && x.mins); return last ? last.mins : claseMins(r); };
 // Rutinas ya montadas para añadir con un toque
-const ROUTINE_CATS = { casa: '🏠 En casa', gym: '🏋️ Gimnasio', cali: '🤸 Calistenia', cardio: '🏃 Cardio', movilidad: '🧘 Movilidad y baile' };
+const ROUTINE_CATS = { casa: '🏠 En casa', gym: '🏋️ Gimnasio', cali: '🤸 Calistenia', cardio: '🏃 Cardio', clases: '🥊 Clases', movilidad: '🧘 Movilidad y baile' };
 const ROUTINE_TEMPLATES = [
+  // Clases: cada día es distinta, así que solo apuntas el tiempo; el plan es orientativo
+  { key: 'boxeo1', cat: 'clases', emoji: '🥊', name: 'Boxeo', sub: 'Clase: apuntas el tiempo y ya', ex: () => [], clase: { act: 'Boxeo', int: 'fuerte', plan: [['Calentamiento y comba', 10], ['Sombra y técnica', 10], ['Saco', 15], ['Manoplas o por parejas', 10], ['Físico y core', 10], ['Estiramientos', 5]] } },
+  { key: 'clase_otra', cat: 'clases', emoji: '🎟️', name: 'Clase dirigida', sub: 'Spinning, crossfit, zumba…: solo el tiempo', ex: () => [], clase: { act: 'Clase', int: 'media', plan: [['Calentamiento', 10], ['Parte principal', 35], ['Vuelta a la calma', 10]] } },
   { key: 'casa1', cat: 'casa', emoji: '🏠', name: 'Casa · Cuerpo entero', sub: 'Sin material, 30 minutos', ex: () => [
     exercise('Flexiones', 3, 8, 15, 'reps'), exercise('Sentadillas', 3, 15, 25, 'reps'), exercise('Zancadas', 3, 10, 16, 'reps'),
     exercise('Fondos en silla', 3, 8, 15, 'reps'), exercise('Puente de glúteo', 3, 12, 20, 'reps'), exercise('Plancha', 3, 0, 0, 'seg')] },
@@ -1988,7 +1994,7 @@ function viewTraining() {
 }
 function viewRoutineTpl() {
   const have = new Set(S.routines.map(r => r.tpl));
-  const card = t => { const ex = t.ex(); return `<li><button class="tpl" data-act="addRoutineTpl" data-k="${t.key}" ${have.has(t.key) ? 'disabled' : ''}><span class="tpl-e">${t.emoji}</span><span class="txt"><b>${esc(t.name)}</b><small>${esc(t.sub)} · ${ex.map(x => esc(x.name)).join(', ')}</small></span><span class="tpl-add">${have.has(t.key) ? GLYPH.check : GLYPH.plus}</span></button></li>`; };
+  const card = t => { const ex = t.ex(); return `<li><button class="tpl" data-act="addRoutineTpl" data-k="${t.key}" ${have.has(t.key) ? 'disabled' : ''}><span class="tpl-e">${t.emoji}</span><span class="txt"><b>${esc(t.name)}</b><small>${esc(t.sub)} · ${t.clase ? t.clase.plan.map(b => esc(b[0])).join(', ') : ex.map(x => esc(x.name)).join(', ')}</small></span><span class="tpl-add">${have.has(t.key) ? GLYPH.check : GLYPH.plus}</span></button></li>`; };
   const cat = ui.tplCat || 'casa', friends = sharedFromFriends();
   const tabs = [...Object.entries(ROUTINE_CATS), ['amigos', '👥 De tus amigos']].map(([k, t]) => `<button class="chip-btn" data-act="tplCat" data-k="${k}" aria-pressed="${cat === k}">${t}</button>`).join('');
   const list = cat === 'amigos'
@@ -2016,7 +2022,7 @@ function viewStartPicker() {
   return html`<div class="sheet-bg" data-act="closeSheet"></div><section class="sheet" role="dialog" aria-label="Entrenar ahora"><div class="sheet-grip"></div>
     <div class="edit-row spread"><h3>¿Qué vas a entrenar?</h3><button class="btn ghost" data-act="closeSheet">Cerrar</button></div>
     <ul class="pick-list"><li><button class="tpl free" data-act="startFree"><span class="tpl-e">＋</span><span class="txt"><b>Entreno libre</b><small>Sin rutina: vas añadiendo ejercicios sobre la marcha</small></span></button></li></ul>
-    ${S.routines.filter(r => !r.other).length ? `<ul class="pick-list">${S.routines.filter(r => !r.other).map(r => `<li><button class="tpl" data-act="startSession" data-id="${r.id}"><span class="tpl-e">${GLYPH.play}</span><span class="txt"><b>${esc(r.name)}</b><small>${r.exercises.length} ejercicios</small></span></button></li>`).join('')}</ul>` : ''}
+    ${S.routines.filter(r => !r.other).length ? `<ul class="pick-list">${S.routines.filter(r => !r.other).map(r => `<li><button class="tpl" data-act="startSession" data-id="${r.id}"><span class="tpl-e">${GLYPH.play}</span><span class="txt"><b>${esc(r.name)}</b><small>${r.clase ? `Clase · apuntas el tiempo (~${claseDefault(r)} min)` : `${r.exercises.length} ejercicios`}</small></span></button></li>`).join('')}</ul>` : ''}
     <p class="hint">Para baile, partidos o cualquier actividad por tiempo, mejor «Apuntar uno hecho» cuando acabes.</p></section>`;
 }
 // Apuntar un entreno ya hecho
@@ -2061,8 +2067,9 @@ function viewQuickLog() {
       <small class="hint">${INTENSITY[qInt(q)].hint}. ${qEstimate(q)}</small></div>
     <div class="qsec two"><label class="fld"><span>Duración (min)</span><div class="stp"><button class="stp-b" data-act="qMins" data-d="-5" aria-label="Menos minutos">−</button><input data-q="mins" inputmode="numeric" value="${esc(q.mins)}" placeholder="0" aria-label="Minutos"><span class="stp-u">min</span><button class="stp-b" data-act="qMins" data-d="5" aria-label="Más minutos">+</button></div></label>
       <label class="fld"><span>${isAct && /baile/i.test(q.activity) ? 'Coreografía' : 'Nota (opcional)'}</span><input data-q="note" value="${esc(q.note)}" maxlength="60" placeholder="${isAct && /baile/i.test(q.activity) ? 'Ej: coreo de Rosalía' : 'Ej: me he notado fuerte'}"></label></div>
-    <div class="qsec"><span class="label">${isAct ? 'Ejercicios y series' : 'Ejercicios de ' + esc(r ? r.name : '')}</span>
-      ${!isAct && r ? r.exercises.map(x => exBlock(x, x.id, false)).join('') : ''}${extras}${add}</div>
+    ${!isAct && r && r.clase ? `<div class="qsec"><span class="label">Una clase suele ser así (aprox.)</span><ul class="clase-plan">${r.clase.plan.map(b => `<li><span>${esc(b[0])}</span><b class="num">~${b[1]} min</b></li>`).join('')}</ul><small class="hint">Cada clase es distinta: con poner cuánto has estado basta.</small></div>`
+      : `<div class="qsec"><span class="label">${isAct ? 'Ejercicios y series' : 'Ejercicios de ' + esc(r ? r.name : '')}</span>
+      ${!isAct && r ? r.exercises.map(x => exBlock(x, x.id, false)).join('') : ''}${extras}${add}</div>`}
     <button class="btn primary wide" data-act="qSave">Guardar entreno</button>
     <p class="hint">Lo que dejes vacío no se guarda. Los ejercicios nuevos se quedan en «Otros ejercicios» para que veas cómo mejoras.</p></section>`;
 }
@@ -2116,7 +2123,7 @@ function viewRoutine(r) {
 }
 function viewRoutines() {
   const lastOf = r => { const se = [...S.sessions].reverse().find(x => x.routine === r.id); return se ? shortDate(se.d) : null; };
-  const rows = S.routines.map(r => html`<li><button class="rt-row" data-act="openRoutine" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b><small>${r.exercises.length} ${r.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}${lastOf(r) ? ' · última vez ' + lastOf(r) : ''}</small></span><span class="go">${GLYPH.chev}</span></button></li>`).join('');
+  const rows = S.routines.map(r => html`<li><button class="rt-row" data-act="openRoutine" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b><small>${r.clase ? `Clase · ~${claseDefault(r)} min` : `${r.exercises.length} ${r.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`}${lastOf(r) ? ' · última vez ' + lastOf(r) : ''}</small></span><span class="go">${GLYPH.chev}</span></button></li>`).join('');
   return html`<section class="panel"><h3>Rutinas <span class="label">+${XP.record} XP por récord</span></h3>
     ${S.routines.length ? `<ul class="rt-list">${rows}</ul>` : '<p class="hint">No tienes rutinas todavía.</p>'}
     <button class="btn wide" data-act="openRoutineTpl">+ Añadir rutina</button>
@@ -2125,6 +2132,7 @@ function viewRoutines() {
 }
 /** Pantalla de una rutina: ver qué toca hoy, empezar, apuntarla hecha o editarla. */
 function viewRoutinePage(r) {
+  if (r.clase) return viewClasePage(r);
   const editing = ui.editing, body = S.campaigns.find(c => c.tracker === 'body');
   const back = `<button class="back-btn" data-act="open" data-id="${body ? body.id : 'home'}">${GLYPH.prev} ${body ? esc(body.name) : 'Inicio'}</button>`;
   const last = [...S.sessions].reverse().find(x => x.routine === r.id);
@@ -2145,6 +2153,24 @@ function viewRoutinePage(r) {
       ${r.exercises.length ? `<ul class="rx-list">${items}</ul>` : '<p class="hint">Sin ejercicios todavía. Dale a Editar para añadirlos.</p>'}
       ${editing ? (formOpenFor(r.id) && !ui.exForm.inSession ? viewExerciseForm(r, null, false) : `<button class="btn add-ex" data-act="newExercise" data-r="${r.id}">+ Ejercicio</button>`) : ''}
       ${editing ? `<div class="danger-zone">${confirmBtn('deleteRoutine', r.id, 'Borrar esta rutina')}<small class="hint">Tu historial de entrenos no se borra.</small></div>` : ''}</section>`;
+}
+/** Rutina tipo clase (boxeo…): un plan orientativo y un botón para apuntar el tiempo. */
+function viewClasePage(r) {
+  const editing = ui.editing, body = S.campaigns.find(c => c.tracker === 'body');
+  const back = `<button class="back-btn" data-act="open" data-id="${body ? body.id : 'home'}">${GLYPH.prev} ${body ? esc(body.name) : 'Inicio'}</button>`;
+  const ses = S.sessions.filter(x => x.routine === r.id), last = ses[ses.length - 1];
+  const month = ses.filter(x => x.d.slice(0, 7) === today().slice(0, 7));
+  const plan = r.clase.plan.map((b, i) => editing
+    ? `<li><form class="inrow" data-form="claseBlock" data-id="${r.id}" data-k="${i}"><input name="bn" value="${esc(b[0])}" maxlength="30" aria-label="Bloque"><input name="bm" value="${b[1]}" inputmode="numeric" maxlength="3" class="mins" aria-label="Minutos"><button class="btn sm">Guardar</button><button type="button" class="icon-b" data-act="claseDel" data-id="${r.id}" data-k="${i}" aria-label="Quitar bloque">✕</button></form></li>`
+    : `<li><span>${esc(b[0])}</span><b class="num">~${b[1]} min</b></li>`).join('');
+  return html`${back}<section class="rt-hero" ${heroStyle()}><span class="label">Clase</span>
+      ${editing ? `<form class="inrow" data-form="renameRoutine" data-id="${r.id}"><input name="rn" value="${esc(r.name)}" maxlength="30" autocomplete="off" aria-label="Nombre"><button class="btn">Guardar</button></form>` : `<h2>${esc(r.name)}</h2>`}
+      <p>${ses.length ? `${ses.length} ${ses.length === 1 ? 'clase' : 'clases'} · ${month.reduce((a, x) => a + (x.mins || 0), 0)} min este mes · última ${shortDate(last.d)}` : 'Aún no has apuntado ninguna'}</p>
+      ${editing ? '' : `<div class="train-cta"><button class="btn on-color" data-act="openLog" data-id="${r.id}">✏️ Apuntar clase</button></div>`}</section>
+    <section class="panel nofold"><h3>Así suele ser <button class="btn ${editing ? 'primary' : ''} sm" data-act="toggleEditing">${editing ? 'Listo' : 'Editar'}</button></h3>
+      <ul class="clase-plan">${plan}</ul>
+      ${editing ? `<button class="btn add-ex" data-act="claseAdd" data-id="${r.id}">+ Bloque</button><div class="danger-zone">${confirmBtn('deleteRoutine', r.id, 'Borrar esta rutina')}<small class="hint">Tu historial no se borra.</small></div>`
+        : '<p class="hint">Es orientativo: cada clase es distinta. Al apuntarla solo pones cuánto has estado.</p>'}</section>`;
 }
 function setInput(x, i, field, value, placeholder, label, mode = 'decimal') {
   return `<input inputmode="${mode}" data-x="${x}" data-i="${i}" data-f="${field}" value="${esc(value ?? '')}" placeholder="${placeholder}" aria-label="${label}">`;
@@ -2770,6 +2796,7 @@ const actions = {
   // Rutinas y sesiones
   startSession: el => {
     const r = S.routines.find(x => x.id === el.dataset.id);
+    if (r && r.clase) { ui.startPick = false; actions.openLog(el); return; }
     ui.startPick = false; ui.editing = false;
     { const b = S.campaigns.find(c => c.tracker === 'body'); if (b) ui.view = b.id; }
     ui.draft = { routine: r.id, started: Date.now(), cur: 0, restSec: 90, ex: Object.fromEntries(r.exercises.map(x => [x.id, nextSession(x).rows])) };
@@ -2975,14 +3002,17 @@ const actions = {
   addRoutineTpl: el => {
     const t = ROUTINE_TEMPLATES.find(x => x.key === el.dataset.k); if (!t || S.routines.some(r => r.tpl === t.key)) return;
     const id = uid(); ui.routineTpl = false; ui.view = 'rt:' + id; ui.editing = false;
-    update(s => { s.routines.push({ id, tpl: t.key, name: t.name.replace('Calistenia · ', 'Cali · '), exercises: t.ex() }); }, { reward: false });
+    update(s => { s.routines.push(Object.assign({ id, tpl: t.key, name: t.name.replace('Calistenia · ', 'Cali · '), exercises: t.ex() }, t.clase ? { clase: JSON.parse(JSON.stringify(t.clase)) } : {})); }, { reward: false });
     toast(`${t.emoji} Rutina «${t.name}» añadida`);
   },
   openStart: () => { ui.startPick = true; render(); },
+  claseAdd: el => update(s => { const r = s.routines.find(x => x.id === el.dataset.id); if (r && r.clase) r.clase.plan.push(['Nuevo bloque', 10]); }, { reward: false }),
+  claseDel: el => update(s => { const r = s.routines.find(x => x.id === el.dataset.id); if (r && r.clase && r.clase.plan.length > 1) r.clase.plan.splice(+el.dataset.k, 1); }, { reward: false }),
   openLog: el => {
     const r = (el && el.dataset && el.dataset.id && S.routines.find(x => x.id === el.dataset.id)) || S.routines[0];
     ui.qlog = { day: ui.logDay || 0, mode: r ? 'routine' : 'activity', routine: r ? r.id : null, activity: '', mins: '', note: '', ex: {}, skip: {}, extra: [], adding: false, addKind: 'reps' };
     if (r) r.exercises.forEach(x => { ui.qlog.ex[x.id] = nextSession(x).rows; });
+    if (r && r.clase) Object.assign(ui.qlog, { mins: String(claseDefault(r)), int: r.clase.int });
     render();
   },
   closeSheet: () => {
@@ -2996,7 +3026,7 @@ const actions = {
     const r = S.routines.find(x => x.id === el.dataset.id), q = ui.qlog, keep = Object.fromEntries(Object.entries(q.ex).filter(([k]) => k[0] === 'n'));
     Object.assign(q, { mode: 'routine', routine: r.id, skip: {}, ex: keep });
     r.exercises.forEach(x => { q.ex[x.id] = nextSession(x).rows; });
-    render();
+    if (r && r.clase) Object.assign(ui.qlog, { mins: String(claseDefault(r)), int: r.clase.int }); render();
   },
   qAct: el => { ui.qlog.activity = el.dataset.k; render(); },
   qInt: el => { ui.qlog.int = el.dataset.k; render(); },
@@ -3041,7 +3071,7 @@ const actions = {
       });
       if (!Object.keys(ex).length && !mins) { sum = false; return; }
       const name = r ? r.name : activity;
-      s.sessions.push({ id: uid(), d: day, routine: r ? r.id : null, rname: name, ex, mins, note: (q.note || '').trim(), activity: r ? null : activity, int: qInt(q) });
+      s.sessions.push({ id: uid(), d: day, routine: r ? r.id : null, rname: name, ex, mins, note: (q.note || '').trim(), activity: r ? (r.clase ? r.clase.act : null) : activity, int: qInt(q) });
       s.sessions.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
       if (!s.train.includes(day)) { s.train.push(day); s.train.sort(); }
       sum = { name, secs: mins * 60, sets: Object.values(ex).reduce((a, l) => a + l.length, 0), volume: Object.values(ex).flat().reduce((a, st) => a + (st.kg || 0) * (st.r || 0), 0) };
@@ -3051,7 +3081,7 @@ const actions = {
     sum.records = 0; sum.xp = Math.max(0, totalXP() - xp0);
     showWorkoutSummary(sum);
     const note = (q.note || '').trim();
-    postFeed('workout', r ? `ha entrenado ${r.name}${mins ? ` · ${mins} min` : ''} · ${sum.sets} ${sum.sets === 1 ? 'serie' : 'series'}` : `ha hecho ${mins ? mins + ' min de ' : ''}${activity.toLowerCase()}${note ? ` · ${note}` : ''}`);
+    postFeed('workout', r && r.clase ? `ha hecho ${mins} min de ${r.name.toLowerCase()}${note ? ` · ${note}` : ''}` : r ? `ha entrenado ${r.name}${mins ? ` · ${mins} min` : ''} · ${sum.sets} ${sum.sets === 1 ? 'serie' : 'series'}` : `ha hecho ${mins ? mins + ' min de ' : ''}${activity.toLowerCase()}${note ? ` · ${note}` : ''}`);
   },
   openStats: el => { ui.exStats = el.dataset.id; render(); },
   closeStats: () => { const sh = document.querySelector('.sheet'); if (sh) { sh.classList.add('out'); document.querySelector('.sheet-bg').classList.add('out'); setTimeout(() => { ui.exStats = null; render(); }, 220); } else { ui.exStats = null; render(); } },
@@ -3243,6 +3273,7 @@ const forms = {
     update(() => l.missions.push(times > 1 ? count(name, xp, times) : mission(name, xp)), { reward: false });
     refocus(`[data-form="addMission"][data-l="${l.id}"]`);
   },
+  claseBlock: (f, F) => { const n = F.bn.value.trim(), m = Math.max(1, Math.min(240, parseInt(F.bm.value, 10) || 0)); if (!n) return; update(s => { const r = s.routines.find(x => x.id === f.dataset.id); if (r && r.clase && r.clase.plan[+f.dataset.k]) r.clase.plan[+f.dataset.k] = [n, m]; }, { reward: false }); toast('Guardado'); },
   renameRoutine: (f, F) => { const name = F.rn.value.trim(); if (!name) return; update(s => { const r = s.routines.find(x => x.id === f.dataset.id); if (r) r.name = name; }, { reward: false }); toast('Nombre guardado'); },
   addRoutine: (f, F) => {
     const name = F.n.value.trim(); if (!name) return;
