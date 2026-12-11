@@ -1677,21 +1677,21 @@ function viewPlaza(rows) {
   const tab = ui.rankTab, score = r => (tab === 'week' ? r.week_xp : r.xp);
   const podium = rows.slice(0, 3), others = rows.slice(3);
   const blocks = [{ x: 50, h: 24 }, { x: 31, h: 17 }, { x: 69, h: 11 }];
-  // Por el suelo, de delante a atrás; quien lleva días parado se sienta en el banco
-  const ground = [{ x: 9, b: 1, s: 1 }, { x: 91, b: 1, s: 1 }, { x: 17, b: 21, s: 0.8 }, { x: 40, b: 31, s: 0.66 }, { x: 60, b: 31, s: 0.66 }, { x: 27, b: 34, s: 0.6 }, { x: 8, b: 30, s: 0.66 }, { x: 70, b: 36, s: 0.56 }];
-  const bench = [{ x: 76, b: 31, s: 0.7 }, { x: 88, b: 31, s: 0.7 }];
-  const active = others.filter(r => playerMood(r) !== 'tired'), tired = others.filter(r => playerMood(r) === 'tired');
-  const placed = [...tired.slice(0, bench.length).map((r, i) => [r, bench[i], 'bench']), ...active.slice(0, ground.length).map((r, i) => [r, ground[i], ''])];
+  // El resto, por orden de ranking: primero a los lados del podio (delante), luego en los huecos de detrás.
+  // Así nadie queda tapado por el podio aunque seáis muchos.
+  const slots = [{ x: 10, b: 1, s: 0.86 }, { x: 90, b: 1, s: 0.86 }, { x: 19, b: 36, s: 0.62 }, { x: 81, b: 36, s: 0.62 },
+    { x: 6, b: 40, s: 0.56 }, { x: 94, b: 40, s: 0.56 }, { x: 40, b: 33, s: 0.56 }, { x: 60, b: 33, s: 0.56 }];
+  const placed = others.slice(0, slots.length).map((r, i) => [r, slots[i], playerMood(r) === 'tired' ? 'tired' : '']);
   const person = (r, x, b, sc, extra = '') => {
     const m = playerMood(r), bg = colorHex(r.color);
-    return `<button class="pl m-${m} ${r.me ? 'me' : ''} ${extra}" style="left:${x}%;bottom:calc(${b}% - 3px);--s:${sc};z-index:${extra.includes('podium') ? 80 : b < 10 ? 70 : Math.round(55 - b)}" data-act="openPlayer" data-id="${esc(r.user_id)}" aria-label="${esc(r.name)}">
+    return `<button class="pl m-${m} ${r.me ? 'me' : ''} ${extra}" style="left:${x}%;bottom:calc(${b}% - 3px);--s:${sc};z-index:${extra.includes('on-podium') ? 80 : b < 10 ? 70 : Math.round(55 - b)}" data-act="openPlayer" data-id="${esc(r.user_id)}" aria-label="${esc(r.name)}">
       <span class="tag" style="background:${bg};color:${inkFor(bg)}">${esc(r.name)}</span>${extra.includes('first') ? `<img class="crown" src="${Scene.crown()}" alt="">` : ''}
       ${illOf(r) ? illImg(illOf(r), playerPixel(r), 'pl-img ill-img', r.look && r.look.items) : `<img class="pl-img" src="${playerPixel(r)}" alt="">`}${m === 'tired' ? '<span class="zzz">z<b>z</b></span>' : ''}</button>`;
   };
   const hidden = others.length - placed.length;
   return html`<section class="plaza plaza3d">
     ${podium.map((r, i) => `<span class="podium p${i + 1}" style="left:${blocks[i].x}%;height:${blocks[i].h}%"><b>${i + 1}</b><small class="num">${score(r)} XP</small></span>`)}
-    ${podium.map((r, i) => person(r, blocks[i].x, blocks[i].h, 1, i === 0 ? 'first podium' : 'podium'))}
+    ${podium.map((r, i) => person(r, blocks[i].x, blocks[i].h, 1, i === 0 ? 'first on-podium' : 'on-podium'))}
     ${placed.map(([r, p, extra]) => person(r, p.x, p.b, p.s, extra))}
     ${when(hidden > 0, `<span class="plaza-more">+${hidden}</span>`)}
   </section>`;
