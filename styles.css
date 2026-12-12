@@ -1183,3 +1183,10 @@ details.wlog li .del{font-size:12px}
 .wgoal{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:var(--bg);margin:4px 0}
 .wgoal .chips{flex-wrap:wrap}
 .wgoal-btn{align-self:flex-start}
+
+.porder ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;counter-reset:po}
+.porder li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 12px;border-radius:14px;background:var(--bg);font-weight:600;font-size:14px;counter-increment:po}
+.porder li>span:first-child::before{content:counter(po) ". ";color:var(--muted)}
+.porder .pbtns{display:flex;gap:6px}
+.porder .icon-b{width:36px;height:36px;border-radius:12px;font-size:16px;font-weight:800}
+.porder .icon-b:disabled{opacity:.25}

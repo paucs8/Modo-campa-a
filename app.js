@@ -2549,10 +2549,33 @@ function viewCampaign(c) {
     <div class="row"><span class="big num">${pct(p)}%</span>
       <div class="edit-row">${when(ui.editing && S.campaigns.length > 1, `<button class="btn danger on-color" data-act="deleteCampaign">${ui.armed === c.id ? '¿Borrar campaña?' : 'Borrar'}</button>`)}<button class="btn dark" data-act="toggleEditing">${ui.editing ? 'Listo' : 'Editar'}</button></div></div>
     ${bar(p)}${when(ui.editing, `<div class="swatches camp-col" role="radiogroup" aria-label="Color de la campaña"><span class="label">Color</span>${COLORS.map(k => `<button data-act="campColor" data-k="${k}" aria-pressed="${k === c.color}" aria-label="Color ${k}" style="background:var(--${k})"></button>`).join('')}</div>`)}</section>
-    ${when(c.tracker === 'body', viewTrainQuick())}${viewDayCheck(c)}
-    ${viewMap(c)}${when(c.tracker === 'body', viewRoutines())}
-    ${when(c.tracker === 'body' || boss(c), '<h2 class="sec-t stats-t">Tu progreso</h2>')}${viewBoss(c)}${when(c.tracker === 'body', viewWeight() + viewTraining())}
+    ${when(ui.editing, viewPanelOrder(c))}
+    ${campaignPanels(c).map(k => PANELS[k].view(c)).join('')}
     ${viewCampaignInfo(c)}`;
+}
+// Paneles de cada campaña: cada uno puede cambiar el orden en «Editar»
+const PANELS = {
+  train: { name: 'Entrenar y apuntar', body: true, view: () => viewTrainQuick() },
+  check: { name: 'Check de hoy', view: c => viewDayCheck(c), has: c => !!dayCheckOf(c) },
+  map: { name: 'Niveles y misiones', view: c => viewMap(c) },
+  routines: { name: 'Rutinas', body: true, view: () => viewRoutines() },
+  boss: { name: 'Jefe final', view: c => viewBoss(c), has: c => !!boss(c) },
+  weight: { name: 'Peso', body: true, view: () => viewWeight() },
+  history: { name: 'Tus entrenos', body: true, view: () => viewTraining() },
+};
+const PANEL_DEFAULT = ['train', 'check', 'map', 'routines', 'boss', 'weight', 'history'];
+/** Orden de paneles de una campaña: el que guardó, más los nuevos que no conocía, sin los que no aplican. */
+function campaignPanels(c) {
+  const fits = k => PANELS[k] && (!PANELS[k].body || c.tracker === 'body') && (!PANELS[k].has || PANELS[k].has(c));
+  const saved = (c.panels || []).filter(k => PANELS[k]);
+  return [...saved, ...PANEL_DEFAULT.filter(k => !saved.includes(k))].filter(fits);
+}
+function viewPanelOrder(c) {
+  const list = campaignPanels(c);
+  if (list.length < 2) return '';
+  return html`<section class="panel nofold porder"><h3>Orden de los paneles <span class="label">Toca las flechas</span></h3>
+    <ol>${list.map((k, i) => `<li><span>${PANELS[k].name}</span><span class="pbtns"><button class="icon-b" data-act="panelMove" data-k="${k}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir ${PANELS[k].name}">↑</button><button class="icon-b" data-act="panelMove" data-k="${k}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="Bajar ${PANELS[k].name}">↓</button></span></li>`).join('')}</ol>
+    ${when(c.panels, '<button class="btn ghost sm" data-act="panelReset">Volver al orden de siempre</button>')}</section>`;
 }
 /** Todo lo que explica cómo va la campaña, recogido en un desplegable al final. */
 function viewCampaignInfo(c) {
@@ -2887,6 +2910,13 @@ const actions = {
       if (s.weight.start == null) s.weight.start = kg;
     });
   },
+  panelMove: el => update(s => {
+    const c = s.campaigns.find(x => x.id === ui.view); if (!c) return;
+    const list = campaignPanels(c), i = list.indexOf(el.dataset.k), j = i + +el.dataset.d;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]]; c.panels = list;
+  }, { reward: false }),
+  panelReset: () => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) delete c.panels; }, { reward: false }),
   campColor: el => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) c.color = el.dataset.k; }, { reward: false }),
   wPace: el => update(s => { s.weight.pace = +el.dataset.k || null; }, { reward: false }),
   wGoalEdit: () => { ui.wGoalEdit = !ui.wGoalEdit; render(); },
