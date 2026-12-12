@@ -1155,13 +1155,14 @@ details.c-info dd{margin:0;font-size:13.5px;line-height:1.45;color:var(--muted)}
 .wchart .grid{stroke:var(--soft-line);stroke-width:1}
 .wchart .goal{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 5}
 .wchart .goal-t{font-weight:700}
-.wchart .trend{fill:none;stroke:#7C5CFF;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
-.wchart .proj{fill:none;stroke:#7C5CFF;stroke-width:2;stroke-dasharray:4 5;opacity:.7}
+.wchart .area{fill:var(--wc);opacity:.45}
+.wchart .trend{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.wchart .proj{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:4 5;opacity:.7}
 .wchart circle.pt{fill:var(--ink);stroke:none;opacity:.45}
-.wchart circle.last{fill:#7C5CFF;stroke:var(--surface);stroke-width:2}
+.wchart circle.last{fill:var(--wc);stroke:var(--ink);stroke-width:2}
 .wlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:6px}
 .wlegend span{display:flex;align-items:center;gap:6px}
-.wlegend i{display:inline-block;width:16px;height:0;border-top:2.6px solid #7C5CFF}
+.wlegend i{display:inline-block;width:16px;height:0;border-top:2.6px solid var(--ink)}
 .wlegend i.k-pt{width:7px;height:7px;border:0;border-radius:50%;background:var(--ink);opacity:.45}
 .wlegend i.k-pr{border-top-style:dashed;opacity:.7}
 details.wlog summary{cursor:pointer;font-size:13.5px;font-weight:700;padding:6px 0}
@@ -1171,3 +1172,14 @@ details.wlog li small{font-size:12px;text-align:right;color:var(--muted)}
 details.wlog li small.down{color:var(--green,#2FB67C)}
 details.wlog li small.up{color:#E5484D}
 details.wlog li .del{font-size:12px}
+
+.camp-col{display:flex;align-items:center;gap:8px;margin-top:12px}
+.camp-col .label{margin-right:4px}
+.camp-col button{width:28px;height:28px;border-radius:50%;border:2px solid rgba(0,0,0,.25)}
+.camp-col button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+
+.wchart .plan{fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:3 4}
+.wlegend i.k-pl{border-top:2px dashed var(--muted)}
+.wgoal{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:var(--bg);margin:4px 0}
+.wgoal .chips{flex-wrap:wrap}
+.wgoal-btn{align-self:flex-start}

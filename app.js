@@ -1961,6 +1961,12 @@ function weightPace(log) {
   const from = tr.find(p => dayNum(p.d) >= end - 21) || tr[0], days = end - dayNum(from.d);
   return days >= 6 ? (last.kg - from.kg) / days * 7 : null;
 }
+/** Plan: desde el primer registro, a tu ritmo objetivo (kg/semana) hasta llegar al objetivo. */
+function weightPlanAt(d) {
+  const w = S.weight; if (!w.pace || w.goal == null || !w.log.length) return null;
+  const st = w.log[0], dir = Math.sign(w.goal - st.kg) || -1, kg = st.kg + dir * w.pace * (dayNum(d) - dayNum(st.d)) / 7;
+  return dir < 0 ? Math.max(w.goal, kg) : Math.min(w.goal, kg);
+}
 function viewWeightChart() {
   const w = S.weight, all = w.log;
   if (all.length < 2) return `<div class="chart-empty">${all.length ? 'Con un registro más ya verás la gráfica.' : 'Apunta tu peso para empezar la gráfica.'}</div>`;
@@ -1970,15 +1976,17 @@ function viewWeightChart() {
   if (pts.length < 2) return '';
   // Ruta al objetivo: sigue tu ritmo actual (si vas hacia el objetivo) como mucho un 35% más de gráfica
   const pace = weightPace(all), cur = trend[trend.length - 1].kg, goal = w.goal;
-  const toward = goal != null && pace && Math.sign(goal - cur) === Math.sign(pace) && Math.abs(goal - cur) > 0.2;
+  const plan = !!(w.pace && goal != null);
+  const toward = !plan && goal != null && pace && Math.sign(goal - cur) === Math.sign(pace) && Math.abs(goal - cur) > 0.2;
   const d0 = dayNum(pts[0].d), span0 = Math.max(7, lastD - d0);
   const projEnd = toward ? Math.min(lastD + Math.abs((goal - cur) / pace) * 7, lastD + span0 * 0.35) : lastD;
   const projKg = toward ? cur + pace * (projEnd - lastD) / 7 : cur;
-  const d1 = Math.max(lastD + 1, projEnd);
+  const d1 = Math.max(lastD + 1, projEnd, plan ? lastD + Math.round(span0 * 0.2) : 0);
+  const planPts = plan ? [d0, ...[...Array(24)].map((_, i) => d0 + (d1 - d0) * (i + 1) / 24)].map(d => ({ d: dayKey(d), kg: weightPlanAt(dayKey(d)) })) : [];
   // El objetivo solo entra en la escala si está cerca; si no, aplastaría la línea (sale como aviso abajo)
-  const dmin = Math.min(...pts.map(p => p.kg), projKg), dmax = Math.max(...pts.map(p => p.kg), projKg);
+  const dmin = Math.min(...pts.map(p => p.kg), projKg, ...planPts.map(p => p.kg)), dmax = Math.max(...pts.map(p => p.kg), projKg, ...planPts.map(p => p.kg));
   const goalIn = goal != null && goal >= dmin - 3 && goal <= dmax + 3;
-  const vals = pts.map(p => p.kg).concat(goalIn ? [goal] : [], [projKg]);
+  const vals = pts.map(p => p.kg).concat(goalIn ? [goal] : [], [projKg], planPts.map(p => p.kg));
   let lo = Math.floor(Math.min(...vals) - 0.5), hi = Math.ceil(Math.max(...vals) + 0.5); if (hi - lo < 4) { lo -= 1; hi += 1; }
   const W = 340, H = 190, L = 30, R = 12, T = 14, B = 24;
   const X = d => L + (d - d0) / (d1 - d0) * (W - L - R), Y = k => T + (hi - k) / (hi - lo) * (H - T - B);
@@ -1987,16 +1995,19 @@ function viewWeightChart() {
   const ticks = [0, 1, 2, 3].map(i => Math.round(d0 + (d1 - d0) * i / 3)).map((d, i) => `<text x="${X(d).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === 3 ? 'end' : 'middle'}" class="lbl">${shortDate(dayKey(d))}</text>`).join('');
   const path = arr => arr.map((p, i) => `${i ? 'L' : 'M'}${X(dayNum(p.d)).toFixed(1)} ${Y(p.kg).toFixed(1)}`).join(' ');
   const lp = pts[pts.length - 1], lx = X(dayNum(lp.d)), ly = Y(lp.kg);
-  return html`<svg class="chart wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso de ${fmt(pts[0].kg)} a ${fmt(lp.kg)} kg">
+  const body = S.campaigns.find(c => c.tracker === 'body'), col = body ? colorVar(body) : 'var(--lime)';
+  return html`<svg class="chart wchart" style="--wc:${col}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso de ${fmt(pts[0].kg)} a ${fmt(lp.kg)} kg">
     ${grid.join('')}
     ${when(goalIn, `<line x1="${L}" x2="${W - R}" y1="${Y(goal).toFixed(1)}" y2="${Y(goal).toFixed(1)}" class="goal"/><text x="${W - R}" y="${(Y(goal) - 5).toFixed(1)}" text-anchor="end" class="lbl goal-t">Objetivo ${fmt(goal)}</text>`)}
+    ${when(plan, `<path d="${path(planPts)}" class="plan"/>`)}
     ${when(toward, `<path d="M${X(lastD).toFixed(1)} ${Y(cur).toFixed(1)} L${X(projEnd).toFixed(1)} ${Y(projKg).toFixed(1)}" class="proj"/>`)}
+    <path d="${path(trend)} L${X(dayNum(trend[trend.length - 1].d)).toFixed(1)} ${H - B} L${X(dayNum(trend[0].d)).toFixed(1)} ${H - B} Z" class="area"/>
     <path d="${path(trend)}" class="trend"/>
     ${pts.map(p => `<circle cx="${X(dayNum(p.d)).toFixed(1)}" cy="${Y(p.kg).toFixed(1)}" r="2.6" class="pt"/>`).join('')}
     <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5" class="last"/>
     <text x="${Math.min(lx, W - R - 4).toFixed(1)}" y="${Math.max(12, ly - 10).toFixed(1)}" text-anchor="${lx > W - 60 ? 'end' : 'middle'}" class="val">${fmt(lp.kg)} kg</text>
     ${ticks}</svg>
-    <div class="wlegend"><span><i class="k-pt"></i>Lo que apuntas</span><span><i class="k-tr"></i>Media de 7 días</span>${toward ? '<span><i class="k-pr"></i>A tu ritmo</span>' : ''}${goal != null && !goalIn ? `<span>Objetivo ${fmt(goal)} kg ${goal < dmin ? '↓' : '↑'} (fuera de la gráfica)</span>` : ''}</div>`;
+    <div class="wlegend" style="--wc:${col}"><span><i class="k-pt"></i>Lo que apuntas</span><span><i class="k-tr"></i>Media de 7 días</span>${toward ? '<span><i class="k-pr"></i>A tu ritmo</span>' : ''}${plan ? `<span><i class="k-pl"></i>Ruta al objetivo (${String(w.pace).replace('.', ',')} kg/sem)</span>` : ''}${goal != null && !goalIn ? `<span>Objetivo ${fmt(goal)} kg ${goal < dmin ? '↓' : '↑'} (fuera de la gráfica)</span>` : ''}</div>`;
 }
 function viewWeight() {
   const w = S.weight, cur = lastKg(), log = w.log;
@@ -2018,6 +2029,10 @@ function viewWeight() {
       }
     }
   }
+  if (w.pace && w.goal != null && log.length >= 2 && cur != null) {
+    const tr = weightTrend(log), now = tr[tr.length - 1].kg, should = weightPlanAt(log[log.length - 1].d), dir = Math.sign(w.goal - log[0].kg) || -1, diff = (now - should) * dir;
+    summary += Math.abs(diff) < 0.3 ? ' Vas <b>justo en tu plan</b>.' : diff > 0 ? ` Vas <b>${fmt(diff)} kg por delante</b> de tu plan.` : ` Vas <b>${fmt(-diff)} kg por detrás</b> de tu plan.`;
+  }
   const paceTxt = pace == null ? '–' : Math.abs(pace) < 0.05 ? 'Estable' : `${pace > 0 ? '+' : '−'}${fmt(Math.abs(pace))}`;
   const paceGood = pace != null && Math.abs(pace) >= 0.05 && Math.sign(pace) === lossDir;
   const ranges = [['1m', '1 mes'], ['3m', '3 meses'], ['all', 'Todo']];
@@ -2028,10 +2043,13 @@ function viewWeight() {
     ${when(summary, `<p class="wsum">${summary}</p>`)}
     <div class="trio"><div><b class="num">${fmt(cur)}</b><span>Actual kg</span></div><div><b class="num ${paceGood ? 'good' : ''}">${paceTxt}</b><span>kg / semana</span></div><div><b class="num">${fmt(w.goal)}</b><span>Objetivo kg</span></div></div>
     ${when(hasGoal, bar(p, 'bar2') + `<p class="hint"><b class="num">${pct(p)}%</b> del camino desde los ${fmt(w.start)} kg</p>`)}
+    ${when(w.goal != null && !ui.editing, `<button class="btn ghost sm wgoal-btn" data-act="wGoalEdit">${ui.wGoalEdit ? 'Cerrar objetivo' : w.pace ? `Objetivo ${fmt(w.goal)} kg · ${String(w.pace).replace('.', ',')} kg/sem · cambiar` : 'Cambiar objetivo o marcarte un ritmo'}</button>`)}
     ${when(log.length >= 2, `<div class="chips wranges">${ranges.map(([k, t]) => `<button class="chip-btn" data-act="wRange" data-k="${k}" aria-pressed="${(ui.wRange || '3m') === k}">${t}</button>`).join('')}</div>`)}
     ${viewWeightChart()}
-    ${when(w.goal == null || ui.editing, `<div class="inrow"><input id="goal" type="number" inputmode="decimal" step="0.5" min="30" max="250" placeholder="Peso objetivo (kg)" value="${w.goal ?? ''}"><button class="btn" data-act="setGoal">${w.goal == null ? 'Fijar objetivo' : 'Cambiar objetivo'}</button></div>`)}
-    ${when(log.length, `<details class="wlog" ${ui.wlogOpen ? 'open' : ''}><summary>Ver todos los registros</summary><ul>${rows}</ul>${when(w.goal != null && !ui.editing, '<button class="btn ghost sm" data-act="toggleEditing">Cambiar objetivo</button>')}</details>`)}
+    ${when(w.goal == null || ui.editing || ui.wGoalEdit, `<div class="wgoal"><span class="label">Tu objetivo</span><div class="inrow"><input id="goal" type="number" inputmode="decimal" step="0.5" min="30" max="250" placeholder="Peso objetivo (kg)" value="${w.goal ?? ''}"><button class="btn" data-act="setGoal">${w.goal == null ? 'Fijar' : 'Guardar'}</button></div>
+      <span class="label">Ritmo que te marcas</span><div class="chips">${[0.25, 0.5, 0.75, 1].map(k => `<button class="chip-btn" data-act="wPace" data-k="${k}" aria-pressed="${w.pace === k}">${String(k).replace('.', ',')} kg/sem</button>`).join('')}<button class="chip-btn" data-act="wPace" data-k="0" aria-pressed="${!w.pace}">Sin ritmo</button></div>
+      <small class="hint">Con un ritmo, la gráfica enseña tu ruta al objetivo y si vas por delante o por detrás. Lo sano suele ser entre 0,25 y 0,75 kg por semana.</small></div>`)}
+    ${when(log.length, `<details class="wlog" ${ui.wlogOpen ? 'open' : ''}><summary>Ver todos los registros</summary><ul>${rows}</ul></details>`)}
     ${when(w.start == null, '<p class="hint">El primer peso que apuntes queda como peso inicial.</p>')}</section>`;
 }
 // ---------- Entrenar: empezar ahora, apuntar uno ya hecho y lo último que has hecho ----------
@@ -2530,7 +2548,7 @@ function viewCampaign(c) {
     <h2>${esc(c.name)}</h2>${when(c.sub, `<p>${esc(c.sub)}</p>`)}
     <div class="row"><span class="big num">${pct(p)}%</span>
       <div class="edit-row">${when(ui.editing && S.campaigns.length > 1, `<button class="btn danger on-color" data-act="deleteCampaign">${ui.armed === c.id ? '¿Borrar campaña?' : 'Borrar'}</button>`)}<button class="btn dark" data-act="toggleEditing">${ui.editing ? 'Listo' : 'Editar'}</button></div></div>
-    ${bar(p)}</section>
+    ${bar(p)}${when(ui.editing, `<div class="swatches camp-col" role="radiogroup" aria-label="Color de la campaña"><span class="label">Color</span>${COLORS.map(k => `<button data-act="campColor" data-k="${k}" aria-pressed="${k === c.color}" aria-label="Color ${k}" style="background:var(--${k})"></button>`).join('')}</div>`)}</section>
     ${when(c.tracker === 'body', viewTrainQuick())}${viewDayCheck(c)}
     ${viewMap(c)}${when(c.tracker === 'body', viewRoutines())}
     ${when(c.tracker === 'body' || boss(c), '<h2 class="sec-t stats-t">Tu progreso</h2>')}${viewBoss(c)}${when(c.tracker === 'body', viewWeight() + viewTraining())}
@@ -2869,12 +2887,15 @@ const actions = {
       if (s.weight.start == null) s.weight.start = kg;
     });
   },
+  campColor: el => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) c.color = el.dataset.k; }, { reward: false }),
+  wPace: el => update(s => { s.weight.pace = +el.dataset.k || null; }, { reward: false }),
+  wGoalEdit: () => { ui.wGoalEdit = !ui.wGoalEdit; render(); },
   wRange: el => { ui.wRange = el.dataset.k; render(); },
   delWeight: el => { ui.wlogOpen = true; const d = el.dataset.id.slice(2); confirmTwice(el.dataset.id, s => { s.weight.log = s.weight.log.filter(q => q.d !== d); if (!s.weight.log.length) s.weight.start = null; }); },
   setGoal: () => {
     const kg = num(document.getElementById('goal').value);
     if (!(kg >= 30 && kg <= 250)) { toast('Pon un peso entre 30 y 250 kg'); return; }
-    update(s => { s.weight.goal = kg; });
+    ui.wGoalEdit = false; update(s => { s.weight.goal = kg; }); toast('Objetivo guardado');
   },
   toggleTrainedToday: () => update(s => {
     const d = logDate(), i = s.train.indexOf(d);
