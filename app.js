@@ -1936,8 +1936,10 @@ function viewNewCampaign() {
     <p class="hint">Las ya montadas las puedes editar después: cambiar misiones, añadir niveles… Las de cero empiezan con un nivel vacío.</p></section>`;
 }
 function viewHome() {
-  return viewInstallCard() + viewHero() + viewWeek() + viewDaily() + viewDailyItems() + viewMyVouchers(true) + viewDuels() + viewRankTeaser() + viewFeed(3) + html`<section class="stack"><h2 class="sec-t">Tus campañas</h2><div class="grid">${S.campaigns.map(viewCampaignCard)}
-    <button class="cc add" data-act="toggleNewCampaign">${GLYPH.plus}Nueva campaña</button></div></section>`
+  return viewInstallCard() + viewHero() + viewWeek() + viewDaily() + viewDailyItems() + viewMyVouchers(true) + viewDuels() + viewRankTeaser() + viewFeed(3) + html`<section class="stack"><h2 class="sec-t spread-t">Tus campañas${when(S.campaigns.length > 1, `<button class="btn ghost sm" data-act="sortCamps">${ui.sortCamps ? 'Listo' : 'Ordenar'}</button>`)}</h2>
+    ${ui.sortCamps ? `<ol class="porder-list">${S.campaigns.map((c, i) => `<li><span class="dot" style="background:${colorVar(c)}">${ICONS[c.icon] || ICONS.star}</span><span class="nm">${esc(c.name)}</span><span class="pbtns"><button class="icon-b" data-act="campMove" data-id="${c.id}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir ${esc(c.name)}">↑</button><button class="icon-b" data-act="campMove" data-id="${c.id}" data-d="1" ${i < S.campaigns.length - 1 ? '' : 'disabled'} aria-label="Bajar ${esc(c.name)}">↓</button></span></li>`).join('')}</ol><p class="hint">Este orden es el de aquí y el de la barra de abajo.</p>`
+    : `<div class="grid">${S.campaigns.map(viewCampaignCard).join('')}
+    <button class="cc add" data-act="toggleNewCampaign">${GLYPH.plus}Nueva campaña</button></div>`}</section>`
     + when(ui.addingCampaign, viewNewCampaign()) + viewInventory();
 }
 function viewNav() {
@@ -2910,6 +2912,12 @@ const actions = {
       if (s.weight.start == null) s.weight.start = kg;
     });
   },
+  sortCamps: () => { ui.sortCamps = !ui.sortCamps; render(); },
+  campMove: el => update(s => {
+    const i = s.campaigns.findIndex(c => c.id === el.dataset.id), j = i + +el.dataset.d;
+    if (i < 0 || j < 0 || j >= s.campaigns.length) return;
+    [s.campaigns[i], s.campaigns[j]] = [s.campaigns[j], s.campaigns[i]];
+  }, { reward: false }),
   panelMove: el => update(s => {
     const c = s.campaigns.find(x => x.id === ui.view); if (!c) return;
     const list = campaignPanels(c), i = list.indexOf(el.dataset.k), j = i + +el.dataset.d;
