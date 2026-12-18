@@ -47,16 +47,28 @@ Deno.serve(async req => {
     const { data: subs } = await admin.from('push_subs').select('*').or(`hour.eq.${hour},hour2.eq.${hour}`).contains('kinds', ['reminder']);
     const pending = (subs || []).filter((s: Sub) => s.done_day !== day);
     const ids = [...new Set(pending.map((s: Sub) => s.user_id))];
-    const { data: profiles } = ids.length ? await admin.from('profiles').select('user_id,name,streak').in('user_id', ids) : { data: [] };
+    const { data: profiles } = ids.length ? await admin.from('profiles').select('user_id,name,streak,week,week_xp,look').in('user_id', ids) : { data: [] };
+    // Domingo: la liga acaba hoy, así que se mira a quién tienes justo delante
+    const sunday = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', weekday: 'short' }).format(new Date()) === 'Sun';
+    const { data: league } = sunday ? await admin.from('profiles').select('user_id,name,week,week_xp') : { data: [] };
     let sent = 0;
     for (const id of ids) {
-      const p = (profiles || []).find((x: { user_id: string }) => x.user_id === id) as { name?: string; streak?: number } | undefined;
-      const streak = p?.streak || 0;
-      sent += await sendTo(pending.filter((s: Sub) => s.user_id === id), {
-        title: streak > 1 ? `🔥 No pierdas tu racha de ${streak} días` : '⚔️ Te quedan misiones hoy',
-        body: streak > 1 ? 'Aún te quedan misiones de hoy. Una y la racha sigue.' : 'Haz tus misiones de hoy y abre el cofre.',
-        url: './', tag: 'reminder',
-      });
+      type P = { name?: string; streak?: number; week?: string; week_xp?: number; look?: { td?: { d: string; left: number; chest: boolean; active: boolean } } };
+      const p = (profiles || []).find((x: { user_id: string }) => x.user_id === id) as P | undefined;
+      const streak = p?.streak || 0, td = p?.look?.td && p.look.td.d === day ? p.look.td : null;
+      const left = td ? td.left : 3, active = td ? td.active : false;
+      let title = '⚔️ Te quedan misiones hoy', text = 'Haz 3 misiones y abre el cofre.';
+      if (td && td.chest) { title = ''; }
+      else if (streak > 1 && !active) { title = `🔥 Tu racha de ${streak} días se rompe hoy`; text = left ? `Con una misión la salvas. Y ${left === 1 ? 'te falta 1' : `te faltan ${left}`} para el cofre.` : 'Haz cualquier cosa hoy y sigue.'; }
+      else if (left === 1) { title = '🎁 Te falta 1 misión para el cofre'; text = 'Una más y lo abres.'; }
+      else if (left > 1) { title = `🎁 Te faltan ${left} misiones para el cofre`; text = streak > 1 ? `Llevas ${streak} días de racha. A por el cofre.` : 'Elige las que quieras de hoy.'; }
+      if (sunday && p?.week) {
+        const ahead = (league || []).filter((r: { user_id: string; week: string; week_xp: number }) => r.week === p.week && r.user_id !== id && r.week_xp > (p.week_xp || 0)).sort((a: { week_xp: number }, b: { week_xp: number }) => a.week_xp - b.week_xp)[0] as { name: string; week_xp: number } | undefined;
+        const gap = ahead ? ahead.week_xp - (p.week_xp || 0) : 0;
+        if (ahead && gap <= 60) { title = `🏆 Estás a ${gap} XP de ${ahead.name}`; text = 'La liga acaba hoy a medianoche. Un entreno y le pasas.'; }
+      }
+      if (!title) continue;
+      sent += await sendTo(pending.filter((s: Sub) => s.user_id === id), { title, body: text, url: './', tag: 'reminder' });
     }
     // Recordatorios de «Cada día» (pastilla, creatina…) a la hora que eligió cada uno, si aún no lo ha marcado hoy
     const { data: withItems } = await admin.from('push_subs').select('*').contains('items', [{ h: hour }]);

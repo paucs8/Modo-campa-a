@@ -404,7 +404,7 @@ function migrate(s) {
   delete s.look.preset; delete s.look.star;
   s.look = Character.upgrade(s.look); // personaje por capas (v2)
   // Armario especial, semanas ganadas, cierre del lunes visto y cañas enviadas
-  s.wardrobe = s.wardrobe || []; s.wins = s.wins || []; s.recapSeen = s.recapSeen || null; s.nudgesSent = s.nudgesSent || {}; s.feedSent = s.feedSent || {}; s.shields = s.shields || 0; s.shielded = s.shielded || []; s.coinLog = s.coinLog || []; s.duelsSettled = s.duelsSettled || {}; s.duelBase = s.duelBase || {}; s.vouchersDone = s.vouchersDone || {}; s.rivals = s.rivals || []; fairCampaigns(s); s.dailyItems = s.dailyItems || []; s.dailyDone = s.dailyDone || {}; s.passed = s.passed || {}; if (s.rivalsOnly === undefined) s.rivalsOnly = true; if (s.avatarUrl === undefined) s.avatarUrl = null; s.avatarReq = s.avatarReq || null; s.avatarRefunds = s.avatarRefunds || [];
+  s.wardrobe = s.wardrobe || []; s.wins = s.wins || []; s.recapSeen = s.recapSeen || null; s.nudgesSent = s.nudgesSent || {}; s.feedSent = s.feedSent || {}; s.shields = s.shields || 0; s.shielded = s.shielded || []; s.coinLog = s.coinLog || []; s.duelsSettled = s.duelsSettled || {}; s.duelBase = s.duelBase || {}; s.vouchersDone = s.vouchersDone || {}; s.rivals = s.rivals || []; fairCampaigns(s); s.dailyItems = s.dailyItems || []; s.dailyDone = s.dailyDone || {}; s.passed = s.passed || {}; if (s.rivalsOnly === undefined) s.rivalsOnly = true; if (s.avatarUrl === undefined) s.avatarUrl = null; s.avatarReq = s.avatarReq || null; s.avatarRefunds = s.avatarRefunds || []; s.groupWins = s.groupWins || {};
   if (s.photo === undefined) s.photo = null;
   s.v = 5;
   return s;
@@ -495,7 +495,7 @@ function currentLevelIndex(c) {
   return i < 0 ? c.levels.length - 1 : i;
 }
 function totalXP() {
-  return trainXP() + totalRecords() * XP.record + allMissions().reduce((a, m) => a + missionXP(m), 0) + chestTotals().xp + dailyItemsXP();
+  return trainXP() + totalRecords() * XP.record + allMissions().reduce((a, m) => a + missionXP(m), 0) + chestTotals().xp + dailyItemsXP() + groupTotals().xp;
 }
 // ---------- Cada día: cosas propias que hacer o tomar a diario (pastilla, creatina, apuntar la comida…) ----------
 const DAILY_PRESETS = [['💊', 'Tomar la pastilla'], ['🥤', 'Tomar la creatina'], ['🍽️', 'Apuntar lo que como'], ['💧', 'Beber 2 litros de agua'], ['🍊', 'Vitaminas'], ['🧴', 'Skincare'], ['📖', 'Leer 10 minutos'], ['🦷', 'Hilo dental']];
@@ -613,7 +613,7 @@ function questText(q) {
 function coinsEarned() {
   const fromMissions = allMissions().reduce((a, m) => a + Math.round(missionXP(m) * (m.type === 'count' || (m.doneAt && m.doneAt >= COINS_CUTOFF_MS) ? COINS.missionShare : COINS_OLD.missionShare)), 0);
   const fromTrain = Object.entries(trainByDay()).reduce((a, [d, xp]) => a + (d < COINS_CUTOFF ? (xp ? COINS_OLD.train : 0) : d < TRAIN_CUTOFF ? (xp ? COINS.train : 0) : Math.max(xp ? 1 : 0, Math.round(xp * 0.15))), 0);
-  return fromMissions + fromTrain + totalRecords() * COINS.record + chestTotals().coins + S.coinLog.reduce((a, c) => a + c.amount, 0);
+  return fromMissions + fromTrain + totalRecords() * COINS.record + chestTotals().coins + groupTotals().coins + S.coinLog.reduce((a, c) => a + c.amount, 0);
 }
 const chestReady = () => !(S.daily[today()] || {}).chest && questsMet();
 const coinsSpent = () => S.purchases.reduce((a, p) => a + p.cost, 0);
@@ -707,6 +707,7 @@ function xpParts(date, until) {
   Object.entries(S.daily).forEach(([d, v]) => { if (v.chest && inRange(d)) add('Cofres', v.chest.xp); });
   Object.entries(S.dailyDone).forEach(([d, ids]) => { if (inRange(d)) add('Diarias', Math.min(5, ids.length) * XP.daily); });
   add('Récords', (recordsSince(date) - (until ? recordsSince(until) : 0)) * XP.record);
+  Object.entries(S.groupWins || {}).forEach(([d, v]) => { if (inRange(d)) add('Reto de grupo', v.xp); });
   return out;
 }
 /** De dónde ha sacado la XP de esta semana alguien del ranking (lo publica cada uno en su perfil). */
@@ -850,7 +851,7 @@ async function publishProfile() {
   const xp = totalXP();
   const row = { user_id: cloud.user.id, name: S.name.slice(0, 24), color: S.color, level: levelOf(xp), xp,
     week: mondayKey(), week_xp: weekXP(), streak: activeStreak(), chests_week: chestsThisWeek(), updated_at: new Date().toISOString() };
-  const extras = { photo: S.photo, look: Object.assign({}, S.look, { items: wearing(), avatar: S.avatarUrl || null, wx: { w: mondayKey(), p: Object.entries(xpParts(mondayKey())).sort((a, b) => b[1] - a[1]).slice(0, 8) } }) }, prev = { prev_week: lastMondayKey(), prev_week_xp: myPrevWeekXP() };
+  const extras = { photo: S.photo, look: Object.assign({}, S.look, { items: wearing(), avatar: S.avatarUrl || null, wx: { w: mondayKey(), p: Object.entries(xpParts(mondayKey())).sort((a, b) => b[1] - a[1]).slice(0, 8) }, wk: groupMine(), td: { d: today(), left: Math.max(0, QUEST_NEED - questsDone()), chest: !!(S.daily[today()] || {}).chest, active: activeDays().has(today()) } }) }, prev = { prev_week: lastMondayKey(), prev_week_xp: myPrevWeekXP() };
   // Si a la tabla le faltan columnas (SQL sin ejecutar), se publica lo que se pueda
   const tries = [[ui.profileExtras, ui.prevCols], [ui.profileExtras, false], [false, false]].filter(([e, p], i, a) => i === 0 || (e !== a[0][0] || p !== a[0][1]));
   let error = null;
@@ -1981,7 +1982,43 @@ function viewCampaignsHome() {
     : `<div class="grid">${S.campaigns.map(viewCampaignCard).join('')}
     <button class="cc add" data-act="toggleNewCampaign">${GLYPH.plus}Nueva campaña</button></div>`}</section>${when(ui.addingCampaign, viewNewCampaign())}`;
 }
-function viewGroupChallenge() { return ''; }
+// ---------- Reto de grupo: un objetivo semanal entre todos, con premio para todos ----------
+const GROUP_PRIZE = { xp: 20, coins: 60 };
+const groupTotals = () => Object.values(S.groupWins || {}).reduce((t, v) => ({ xp: t.xp + (v.xp || 0), coins: t.coins + (v.coins || 0) }), { xp: 0, coins: 0 });
+/** Lo que aporto yo esta semana (se publica en el perfil para que lo vean los demás). */
+function groupMine() {
+  const mon = mondayKey(), days = activeDays();
+  return { w: mon, trains: new Set(S.train.filter(d => d >= mon)).size, active: [...days].filter(d => d >= mon && d <= today()).length };
+}
+const GROUP_KINDS = [
+  { k: 'trains', per: 2, title: n => `Entre todos, ${n} días de entreno`, unit: 'entrenos', val: r => r.wk.trains },
+  { k: 'active', per: 4, title: n => `Entre todos, ${n} días haciendo algo`, unit: 'días', val: r => r.wk.active },
+  { k: 'chests', per: 3, title: n => `Entre todos, ${n} cofres abiertos`, unit: 'cofres', val: r => r.chests_week || 0 },
+  { k: 'xp', per: 120, title: n => `Entre todos, ${n} XP esta semana`, unit: 'XP', val: r => r.week_xp || 0 },
+];
+function groupChallenge() {
+  if (!cloud.user || ui.rankingState !== 'ok') return null;
+  const mon = mondayKey(), prev = dayKey(dayNum(mon) - 7);
+  const rows = rankedPlayers('week').map(r => ({ ...r, wk: r.me ? groupMine() : (r.look && r.look.wk && r.look.wk.w === mon ? r.look.wk : { trains: 0, active: 0 }) }));
+  if (rows.length < 2) return null;
+  // Cuenta a los que han jugado esta semana o la anterior, para que los que no entran no suban el objetivo
+  const n = Math.max(2, rows.filter(r => r.me || r.week === mon || r.week === prev).length);
+  const kind = GROUP_KINDS[hash(mon) % GROUP_KINDS.length], target = kind.per * n;
+  const parts = rows.map(r => ({ r, v: kind.val(r) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+  const total = parts.reduce((a, x) => a + x.v, 0);
+  return { mon, kind, target, total, parts, done: total >= target, claimed: !!(S.groupWins || {})[mon] };
+}
+function viewGroupChallenge() {
+  const g = groupChallenge();
+  if (!g) return '';
+  const p = Math.min(1, g.total / g.target), daysLeft = 7 - ((dayNum(today()) - dayNum(g.mon)));
+  return html`<section class="panel nofold group ${g.done ? 'done' : ''}"><h3>Reto del grupo <span class="label">${g.done ? '¡Conseguido!' : `quedan ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`}</span></h3>
+    <p class="g-title">${g.kind.title(g.target)}</p>
+    <div class="g-bar"><i style="width:${(p * 100).toFixed(1)}%"></i><b class="num">${g.total}/${g.target} ${g.kind.unit}</b></div>
+    ${when(g.parts.length, `<div class="g-parts">${g.parts.map(({ r, v }) => `<span class="g-p">${avatar(r)}<b class="num">${v}</b></span>`).join('')}</div>`)}
+    ${g.done ? (g.claimed ? `<p class="hint">Premio recogido: +${GROUP_PRIZE.coins} monedas y +${GROUP_PRIZE.xp} XP para cada uno.</p>` : `<button class="btn primary" data-act="groupClaim">Recoger premio: +${GROUP_PRIZE.coins} monedas · +${GROUP_PRIZE.xp} XP</button>`)
+      : `<p class="hint">Si lo conseguís, cada uno gana +${GROUP_PRIZE.coins} monedas y +${GROUP_PRIZE.xp} XP. Todo suma, vayas primero o último.</p>`}</section>`;
+}
 function viewNav() {
   const body = S.campaigns.find(c => c.tracker === 'body'), cur = ui.view.startsWith('rt:') && body ? body.id : ui.view;
   const item = (id, label, icon) => `<button data-act="open" data-id="${id}" aria-label="${esc(label)}" ${cur === id ? 'aria-current="page"' : ''}>${icon}</button>`;
@@ -2956,6 +2993,7 @@ const actions = {
       if (s.weight.start == null) s.weight.start = kg;
     });
   },
+  groupClaim: () => { const g = groupChallenge(); if (!g || !g.done || g.claimed) return; update(s => { s.groupWins[g.mon] = { ...GROUP_PRIZE }; }); toast(`+${GROUP_PRIZE.coins} monedas para ti. ¡Bien, equipo!`); },
   sortHome: () => { ui.sortHome = !ui.sortHome; render(); if (ui.sortHome) { const e = document.querySelector('.porder'); if (e) e.scrollIntoView({ block: 'center' }); } },
   homeMove: el => update(s => { const list = homePanels(), i = list.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; s.homeOrder = list; }, { reward: false }),
   homeReset: () => update(s => { delete s.homeOrder; }, { reward: false }),
