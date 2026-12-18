@@ -405,9 +405,8 @@ function migrate(s) {
   s.look = Character.upgrade(s.look); // personaje por capas (v2)
   // Armario especial, semanas ganadas, cierre del lunes visto y cañas enviadas
   s.wardrobe = s.wardrobe || []; s.wins = s.wins || []; s.recapSeen = s.recapSeen || null; s.nudgesSent = s.nudgesSent || {}; s.feedSent = s.feedSent || {}; s.shields = s.shields || 0; s.shielded = s.shielded || []; s.coinLog = s.coinLog || []; s.duelsSettled = s.duelsSettled || {}; s.duelBase = s.duelBase || {}; s.vouchersDone = s.vouchersDone || {}; s.rivals = s.rivals || []; fairCampaigns(s); s.dailyItems = s.dailyItems || []; s.dailyDone = s.dailyDone || {}; s.passed = s.passed || {}; if (s.rivalsOnly === undefined) s.rivalsOnly = true; if (s.avatarUrl === undefined) s.avatarUrl = null; s.avatarReq = s.avatarReq || null; s.avatarRefunds = s.avatarRefunds || []; s.groupWins = s.groupWins || {};
-  // Regalo: un escudo de racha para todos (una sola vez). Y se dejan de filtrar rivales: todos compiten con todos
+  // Regalo: un escudo de racha para todos (una sola vez)
   if (!s.gift1 && s.onboarded) { s.gift1 = today(); s.shields = (s.shields || 0) + 1; s.giftNew = true; }
-  if (s.rivals && s.rivals.length) s.rivals = [];
   if (s.photo === undefined) s.photo = null;
   s.v = 5;
   return s;
@@ -1208,7 +1207,7 @@ function maybeShowRecap() {
 
 /** Tabla ordenada: en la semana manda la XP de esta semana (quien no ha jugado esta semana va con 0). */
 /** Solo compites con tus rivales si has elegido alguno (y no estás viendo "Todos"). */
-const rivalsOn = () => false;   // Lo de elegir rivales casi no se usaba: ahora compites siempre con todos
+const rivalsOn = () => S.rivals.length > 0 && S.rivalsOnly;
 const isRival = id => !rivalsOn() || (cloud.user && id === cloud.user.id) || S.rivals.includes(id);
 function rankedPlayers(tab = ui.rankTab, all = false) {
   const monday = mondayKey();
@@ -1751,6 +1750,7 @@ function viewPlayer() {
     <section class="panel"><h3>Lleva puesto <span class="label">${items.length}</span></h3>
       ${items.length ? `<div class="mini-items">${items.map(i => `<span title="${i.name}"><img src="${itemImg(i.key)}" alt="${i.name}"></span>`).join('')}</div>` : '<p class="hint">Ahora mismo no lleva ningún objeto.</p>'}</section>
     ${when(!r.me, viewPlayerRoutines(r))}
+    ${when(!r.me, `<button class="btn wide ${S.rivals.includes(r.user_id) ? '' : 'dark'} rival-btn" data-act="toggleRival" data-id="${esc(r.user_id)}">${S.rivals.includes(r.user_id) ? '★ Es tu rival · quitar' : '☆ Añadir como rival'}</button>`)}
     ${when(!r.me && cloud.user, viewDuelForm(r))}
     ${r.me ? '<button class="btn wide" data-act="open" data-id="profile">Editar mi perfil</button>'
       : S.nudgesSent[r.user_id] === today() ? '<button class="btn wide" disabled>Ya le has dado caña hoy</button>'
@@ -1883,7 +1883,7 @@ function viewRanking() {
         <span class="who"><b>${esc(r.name)}${r.me ? ' <em>tú</em>' : ''}</b><small class="num">Nivel ${r.level} · racha ${r.streak} ${r.streak === 1 ? 'día' : 'días'}${tab === 'week' && !weekPartsOf(r).length ? ` · ${r.chests_week} ${r.chests_week === 1 ? 'cofre' : 'cofres'}` : ''}</small>${tab === 'week' && weekPartsOf(r).length ? `<small class="from num">${weekPartsOf(r).slice(0, 2).map(([k, v]) => `${esc(k)} <b>+${v}</b>`).join(' · ')}</small>` : ''}</span>
         <span class="score num">${value}<small>XP</small></span></button></li>`;
     })}</ol>${when(rows.length < 2, '<p class="hint">De momento estás tú solo. Dale a Invitar y pásale el enlace a quien quieras retar.</p>')}`;
-    return head + viewPlaza(rows) + `<p class="hint center">Toca a alguien para ver su perfil.</p><section class="panel">${body}</section>` + viewFeed();
+    return head + viewPlaza(rows) + `<p class="hint center">Toca a alguien para ver su perfil.</p><section class="panel">${body}</section>` + (ui.rivalsPicker || '') + viewFeed();
   }
   return head + `<section class="panel">${body}</section>`;
 }
