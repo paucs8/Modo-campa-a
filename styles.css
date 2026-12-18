@@ -1311,3 +1311,5 @@ details.wlog li .del{font-size:12px}
 @media (max-width:400px){.cb-art{width:88px;height:88px}}
 .xpf{margin-top:14px;padding-top:12px;border-top:1px solid var(--soft-line);display:flex;flex-direction:column;gap:10px}
 .xpf select{width:100%}
+.duel-teaser .chips{flex-wrap:wrap}.duel-teaser .chip-btn .ava{width:22px;height:22px}
+.gb-img,.cb-art{background:radial-gradient(circle at 50% 55%,rgba(255,236,210,.42) 0%,rgba(255,236,210,.14) 45%,transparent 68%);border-radius:50%}

@@ -1828,7 +1828,12 @@ function viewInviteShop(have) {
 function viewDuels() {
   if (!cloud.user || !ui.duels || ui.duelsState !== 'ok') return '';
   const recent = ui.duels.filter(d => d.status === 'pending' || d.status === 'active' || (d.status === 'finished' && today() < addDays(d.end_day, 3)));
-  if (!recent.length) return '';
+  if (!recent.length) {
+    const others = (ui.ranking || []).filter(r => r.user_id !== cloud.user.id).slice(0, 8);
+    if (!others.length) return '';
+    return html`<section class="duels duel-teaser"><div class="edit-row spread"><h2 class="sec-t">Duelos</h2></div><p class="hint">Reta a alguien a ver quién saca más XP o más entrenos esta semana. Os podéis jugar monedas.</p>
+      <div class="chips">${others.map(o => `<button class="chip-btn" data-act="openPlayer" data-duel="1" data-id="${esc(o.user_id)}">${avatar(o)}⚔️ ${esc(o.name)}</button>`).join('')}</div></section>`;
+  }
   return html`<section class="duels"><div class="edit-row spread"><h2 class="sec-t">Duelos</h2></div><ul class="duel-list">${recent.map(viewDuelCard)}</ul></section>`;
 }
 function viewDuelForm(r) {
@@ -2046,7 +2051,7 @@ const GROUP_KINDS = [
   { k: 'trains', per: 2, boss: 'El Sofá', img: 'sofa', how: 'Cada día de entreno le quita 1 de vida', unit: 'entrenos', val: r => r.wk.trains },
   { k: 'active', per: 4, boss: 'La Pereza', img: 'pereza', how: 'Cada día que alguien hace algo le quita 1', unit: 'días', val: r => r.wk.active },
   { k: 'chests', per: 3, boss: 'El Dragón Avaro', img: 'dragon', how: 'Cada cofre que abrís le quita 1', unit: 'cofres', val: r => r.chests_week || 0 },
-  { k: 'xp', per: 120, boss: 'El Lunes', img: 'lunes', how: 'Cada XP que ganáis es un golpe', unit: 'XP', val: r => r.week_xp || 0 },
+  { k: 'xp', per: 120, boss: 'La Sombra del Lunes', img: 'lunes', how: 'Cada XP que ganáis es un golpe', unit: 'XP', val: r => r.week_xp || 0 },
 ];
 function groupChallenge() {
   if (!cloud.user || ui.rankingState !== 'ok') return null;
@@ -2669,11 +2674,11 @@ function viewMap(c) {
       ${nodes}</div>
     <div class="map">${viewLevel(c, c.levels[sel], sel, current, true)}</div></section>`;
 }
-// Cada campaña tiene su jefe (generados en 3D con el mismo estilo que los personajes)
+// Cada campaña tiene su jefe (criaturas pintadas generadas en ComfyUI)
 const BOSS_ART = {
-  carnet: ['carnet', 'El Coche Gruñón'], fisico: ['fisico', 'El Gandul'], ahorro: ['ahorro', 'El Cerdito Tragón'], examen: ['libro', 'El Libraco'],
-  leer: ['libro', 'El Libraco'], movil: ['movil', 'El Móvil Pegajoso'], baile: ['baile', 'La Bola Disco'], correr: ['correr', 'La Zapatilla Vaga'],
-  idioma: ['idioma', 'El Bocazas'], skate: ['skate', 'La Tabla Rebelde'], fumar: ['humo', 'La Nube de Humo'], cocina: ['cocina', 'La Olla Gruñona'],
+  carnet: ['carnet', 'El Diablillo del Volante'], fisico: ['fisico', 'El Ogro Vago'], ahorro: ['ahorro', 'El Sapo Tacaño'], examen: ['libro', 'El Búho Sabihondo'],
+  leer: ['libro', 'El Búho Sabihondo'], movil: ['movil', 'El Fantasma de la Pantalla'], baile: ['baile', 'El Espíritu Llama'], correr: ['correr', 'El Espíritu del Viento'],
+  idioma: ['idioma', 'El Charlatán'], skate: ['skate', 'El Trasgo'], fumar: ['humo', 'El Diablo de Humo'], cocina: ['cocina', 'El Fueguito'],
 };
 const BOSS_WORDS = [[/coche|carnet|conduc/, 'carnet'], [/gym|fisic|muscul|peso|entren/, 'fisico'], [/ahorr|dinero|gasto/, 'ahorro'], [/examen|estudi|leer|libro|lectura|oposic/, 'leer'], [/movil|pantalla|redes/, 'movil'], [/baile|bail|danza/, 'baile'], [/correr|running|carrera|km/, 'correr'], [/idioma|ingles|frances|aleman|italiano|japones/, 'idioma'], [/skate|patin/, 'skate'], [/fumar|humo|tabaco|vape/, 'fumar'], [/cocin|receta|comer/, 'cocina']];
 function bossArt(c) {
@@ -3058,7 +3063,7 @@ const actions = {
     try { await navigator.clipboard.writeText(text); toast('Copiado. Pégalo en el chat con Claude'); }
     catch { const t = document.getElementById('for-claude'); if (t) { t.focus(); t.select(); } toast('Mantén pulsado el texto y copia'); }
   },
-  openPlayer: el => { ui.playerId = el.dataset.id; ui.view = 'player'; render(); scrollTop0(); },
+  openPlayer: el => { ui.playerId = el.dataset.id; ui.view = 'player'; render(); scrollTop0(); if (el.dataset.duel) { const f = document.querySelector('[data-act=challenge]'); if (f) f.closest('section').scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
   shareApp: async () => {
     const url = location.origin + location.pathname, text = `Te reto en Modo Campaña. Hazte una cuenta y a ver quién sube más esta semana: ${url}`;
     try { if (navigator.share) { await navigator.share({ title: 'Modo Campaña', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
