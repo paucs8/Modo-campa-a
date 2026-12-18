@@ -1733,12 +1733,33 @@ function viewPlaza(rows) {
       ${illOf(r) ? illImg(illOf(r), playerPixel(r), 'pl-img ill-img', r.look && r.look.items) : `<img class="pl-img" src="${playerPixel(r)}" alt="">`}${m === 'tired' ? '<span class="zzz">z<b>z</b></span>' : ''}</button>`;
   };
   const hidden = others.length - placed.length;
+  // Con WebGL va la plaza 3D (se monta después de pintar); si no, la de siempre
+  if (canP3()) { ui.p3rows = rows.slice(0, 16).map(r => p3Row(r, `${score(r)} XP`)); return '<section class="plaza p3" data-p3 aria-label="Plaza del ranking"></section>'; }
   return html`<section class="plaza plaza3d">
     ${podium.map((r, i) => `<span class="podium p${i + 1}" style="left:${blocks[i].x}%;height:${blocks[i].h}%"><b>${i + 1}</b><small class="num">${score(r)} XP</small></span>`)}
     ${podium.map((r, i) => person(r, blocks[i].x, blocks[i].h, 1, i === 0 ? 'first on-podium' : 'on-podium'))}
     ${placed.map(([r, p, extra]) => person(r, p.x, p.b, p.s, extra))}
     ${when(hidden > 0, `<span class="plaza-more">+${hidden}</span>`)}
   </section>`;
+}
+// ---------- Plaza 3D: se carga aparte (three.js) solo al abrir el ranking ----------
+let p3 = null, p3Load = null, p3Failed = false;
+const p3Host = document.createElement('div'); p3Host.className = 'p3-host';
+const canP3 = () => { if (p3Failed) return false; try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch { return false; } };
+function p3Row(r, scoreText) {
+  const bg = colorHex(r.color), ill = illOf(r), items = overlayItems(r.look && r.look.items), fallback = playerPixel(r);
+  const src = ill ? (items.length ? dressAvatar(ill, items).catch(() => ill) : ill) : fallback;
+  return { id: r.user_id, name: r.name, me: !!r.me, color: bg, ink: inkFor(bg) === '#111111' ? '#21180F' : '#FFFFFF', mood: playerMood(r), scoreText,
+    src, fallback, pixel: !ill, srcKey: (ill || 'pix:' + JSON.stringify(r.look || {})) + '|' + items.join(',') };
+}
+function syncPlaza3d() {
+  const sec = document.querySelector('[data-p3]');
+  if (!sec) { if (p3) p3.pause(); return; }
+  const go = () => { p3.attach(sec); p3.update(ui.p3rows || []); };
+  if (p3) return go();
+  p3Load = p3Load || import('./plaza3d.js').then(m => { p3 = m.mountPlaza(p3Host, { reduceMotion: reduceMotion() }); });
+  p3Load.then(() => { const s = document.querySelector('[data-p3]'); if (s) { p3.attach(s); p3.update(ui.p3rows || []); } })
+    .catch(e => { console.warn('Plaza 3D', e); p3Failed = true; p3Load = null; render(); });
 }
 function viewPlayer() {
   const rows = ui.ranking ? rankedPlayers('week') : [], r = (ui.ranking ? rankedPlayers('week', true) : []).find(x => x.user_id === ui.playerId);
@@ -2862,6 +2883,7 @@ function render() {
   nav.innerHTML = viewNav();
   enhance();
   dressAvatars();
+  syncPlaza3d();
   scroller().scrollTop = y;
 }
 

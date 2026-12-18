@@ -1432,3 +1432,25 @@ body::before{background:radial-gradient(60% 50% at 25% 10%,rgba(140,107,72,.32),
 .nav button[aria-current="page"]{box-shadow:none}
 .boss{background:radial-gradient(90% 120% at 0% 100%,rgba(240,128,104,.22),transparent 60%),var(--surface2)}
 .inv{background:var(--surface)}
+
+/* Plaza 3D del ranking */
+.plaza.p3{height:400px;padding:0;background:linear-gradient(#E2C99A,#EAD7B0);overflow:hidden;box-shadow:none;image-rendering:auto}
+.p3-host{position:absolute;inset:0}
+.p3-canvas{display:block;width:100%;height:100%}
+.p3-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.p3-tag{position:absolute;left:0;top:0;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer;will-change:transform;-webkit-tap-highlight-color:transparent}
+.p3-tag::after{content:"";display:block;width:54px;height:var(--body,60px)}
+.p3-name{display:inline-flex;align-items:center;gap:3px;font:700 12px/1 var(--f);padding:5px 9px;border-radius:99px;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 8px rgba(60,40,20,.25)}
+.p3-tag.me .p3-name{box-shadow:0 0 0 2px #21180F,0 3px 8px rgba(60,40,20,.3)}
+.p3-crown{color:#B8860B;font-size:13px;line-height:1}
+.p3-tag:focus-visible .p3-name{outline:3px solid #21180F;outline-offset:2px}
+/* Desenfoque de maqueta arriba y abajo */
+.p3-tilt{position:absolute;inset:0;pointer-events:none}
+.p3-tilt i{position:absolute;left:0;right:0;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.p3-tilt i:first-child{top:0;height:34%;-webkit-mask:linear-gradient(#000 20%,transparent);mask:linear-gradient(#000 20%,transparent)}
+.p3-tilt i:last-child{bottom:0;height:16%;-webkit-mask:linear-gradient(transparent,#000 85%);mask:linear-gradient(transparent,#000 85%)}
+@media (max-width:400px){.plaza.p3{height:370px}}
+/* Moneda nueva en 3D: nada de píxeles */
+.coins img,.coins-big img,img[src$="moneda.png"]{image-rendering:auto}
+.coins img{width:18px;height:18px}
+.coins-big img{width:40px;height:40px}
