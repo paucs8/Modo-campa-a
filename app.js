@@ -2266,7 +2266,7 @@ function viewQuickMark() {
     <span class="label">¿Cómo de intenso?</span><div class="chips">${Object.entries(INTENSITY).map(([k, v]) => `<button class="chip-btn" data-act="qmInt" data-k="${k}" aria-pressed="${q.int === k}">${v.label}</button>`).join('')}</div>
     <small class="hint">${INTENSITY[q.int].hint}</small>
     <button class="btn primary wide" data-act="qmSave">Marcar · +${xp} XP</button>
-    <small class="hint">Si quieres apuntar series y pesos, usa «Entrenar ahora» o «Ya lo he hecho».</small></section>`;
+    <small class="hint">Si quieres apuntar series y pesos, usa «Apuntar entreno» o «Entrenar ahora».</small></section>`;
 }
 function viewStartPicker() {
   return html`<div class="sheet-bg" data-act="closeSheet"></div><section class="sheet" role="dialog" aria-label="Entrenar ahora"><div class="sheet-grip"></div>
@@ -2779,7 +2779,7 @@ function viewCampaignInfo(c) {
   const items = [
     ['🗺️ Niveles y misiones', 'Cada nivel tiene sus misiones. Al completarlas se abre el siguiente. Las misiones de «Veces» suman un poco cada vez que les das a +, aunque no las acabes.'],
     boss(c) && ['👾 El jefe final', 'Cada misión que completas de los niveles anteriores le quita vida. Cuando llega a 0, te toca rematarlo en el último nivel.'],
-    body && ['🏋️ Entrenar ahora o apuntar', '«Entrenar ahora» te guía serie a serie con descansos. «Ya lo he hecho» es para lo que ya hiciste: una rutina, una clase de boxeo, 40 min de baile, un partido…'],
+    body && ['🏋️ Apuntar o entrenar ahora', '«Apuntar entreno» es para lo que ya hiciste: una rutina, una clase de boxeo, 40 min de baile, un partido… «Entrenar ahora» te guía serie a serie con descansos mientras entrenas.'],
     body && ['⚡ XP de los entrenos', `Va por minutos e intensidad (1 h de comba da mucho más que 20 min caminando) y cada récord suma +${XP.record}. Puedes entrenar varias veces al día: a partir de 60 XP en un día, lo demás cuenta la mitad.`],
     body && ['🗓️ Tu semana', 'En «Tu semana» eliges qué rutina toca cada día. Arriba verás qué te toca hoy y cuántos entrenos del plan llevas. Cuenta cualquier entreno de ese día, aunque cambies de rutina.'],
     body && ['📋 Rutinas', 'Toca una rutina para ver qué toca hoy, empezarla o editarla. Las clases (como boxeo) solo piden el tiempo. Con «Entreno libre» puedes ir añadiendo ejercicios sin rutina.'],
@@ -2833,14 +2833,14 @@ function viewTrainQuick() {
   const status = todays.length ? `${dayName[0].toUpperCase() + dayName.slice(1)}: ${todays.map(se => esc(se.rname || 'Entreno')).join(', ')} ✓` : done ? `${dayName[0].toUpperCase() + dayName.slice(1)} ya cuenta como entrenado ✓` : `${dayName[0].toUpperCase() + dayName.slice(1)} aún no has entrenado`;
   const p = hasPlan() ? planFor(date) : null, pDone = p && planDone(date);
   const planTop = !hasPlan() ? '' : p && !pDone ? html`<div class="tq-plan"><span class="label">${ui.logDay ? 'Ese día tocaba' : 'Hoy toca'}</span><b>${esc(p.name)}</b>
-      ${p.id === 'libre' ? '' : `<div class="edit-row">${p.clase ? '' : `<button class="btn primary sm" data-act="startSession" data-id="${p.id}">${GLYPH.play} Empezar</button>`}<button class="btn dark sm" data-act="openLog" data-id="${p.id}">✏️ Ya la he hecho</button></div>`}</div>`
+      ${p.id === 'libre' ? '' : `<div class="edit-row"><button class="btn dark sm" data-act="openLog" data-id="${p.id}">✏️ Ya la he hecho</button>${p.clase ? '' : `<button class="btn ghost sm" data-act="startSession" data-id="${p.id}">${GLYPH.play} Empezar ahora</button>`}</div>`}</div>`
     : `<div class="tq-plan ${p ? 'ok' : 'rest'}"><span class="label">${ui.logDay ? 'Ese día' : 'Hoy'}</span><b>${p ? `${esc(p.name)} ✓ hecho` : 'Toca descanso 😌'}</b></div>`;
   if (p && !pDone && p.id !== 'libre') return html`<section class="panel nofold tq"><p class="tq-status">${status}</p>${planTop}${viewPlanStrip()}
-    <div class="tq-other"><span>¿Otra cosa?</span><button class="btn ghost sm" data-act="openStart">${GLYPH.play} Entrenar otra</button><button class="btn ghost sm" data-act="openLog">✏️ Apuntar otra</button></div></section>`;
+    <div class="tq-other"><span>¿Otra cosa?</span><button class="btn ghost sm" data-act="openLog">✏️ Apuntar otra</button><button class="btn ghost sm" data-act="openStart">${GLYPH.play} Entrenar otra</button></div></section>`;
   return html`<section class="panel nofold tq"><p class="tq-status ${done ? 'ok' : ''}">${status}</p>${planTop}${when(hasPlan(), viewPlanStrip())}
-    <div class="tq-btns"><button class="btn primary" data-act="openStart">${GLYPH.play}<span><b>Entrenar ahora</b><small>Te guía serie a serie</small></span></button>
-      <button class="btn dark" data-act="openLog">✏️<span><b>Ya lo he hecho</b><small>Apunta una rutina o actividad</small></span></button></div>
-    ${when(rts.length, `<span class="label">Apuntar rápido</span><div class="tq-chips">${rts.map(r => `<button class="chip-btn" data-act="openLog" data-id="${r.id}">${r.clase ? '🥊 ' : ''}${esc(r.name)}</button>`).join('')}</div>`)}</section>`;
+    <button class="btn primary tq-main" data-act="openLog">✏️<span><b>Apuntar entreno</b><small>Lo que ya has hecho: rutina, clase, partido…</small></span></button>
+    ${when(rts.length, `<span class="label">Apuntar rápido</span><div class="tq-chips">${rts.map(r => `<button class="chip-btn" data-act="openLog" data-id="${r.id}">${r.clase ? '🥊 ' : ''}${esc(r.name)}</button>`).join('')}</div>`)}
+    <button class="tq-now" data-act="openStart">${GLYPH.play}<span><b>O entrenar ahora</b> · la app te guía serie a serie con descansos</span></button></section>`;
 }
 
 function render() {

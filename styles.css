@@ -1321,3 +1321,11 @@ details.wlog li .del{font-size:12px}
 .feed-toggle small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .feed-toggle .chev{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--bg);font-weight:800}
 .feed.open .fl{margin-top:8px}
+
+.tq-main{display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;width:100%;padding:16px 18px;border-radius:20px;font-size:22px}
+.tq-main span{display:flex;flex-direction:column;gap:3px}
+.tq-main b{font-size:17px}
+.tq-main small{font-size:12.5px;font-weight:500;opacity:.7}
+.tq-now{display:flex;align-items:center;gap:8px;width:100%;padding:10px 4px 2px;background:none;border:0;border-top:1px solid var(--soft-line);color:var(--muted);font-size:13px;text-align:left}
+.tq-now svg{width:14px;height:14px;flex:none}
+.tq-now b{color:var(--ink)}
