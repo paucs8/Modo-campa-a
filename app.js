@@ -572,7 +572,7 @@ function logActivity(s, cid, delta) {
  *  Las campañas en espera no salen, para que un día sin clase de prácticas no te deje sin cofre. */
 const QUEST_NEED = 3, QUEST_OPTIONS = 6;
 function dailyQuests(date = today()) {
-  const seed = hash(date), quests = [];
+  const seed = hash(date), quests = S.dailyItems.map(i => ({ key: 'di:' + i.id, kind: 'item', id: i.id }));
   const body = S.campaigns.find(c => c.tracker === 'body');
   if (body) quests.push({ key: 'train', kind: 'train' });
   const open = seededShuffle(S.campaigns.filter(c => c.tracker !== 'body' && !c.paused && campaignProgress(c) < 1), seed);
@@ -580,6 +580,7 @@ function dailyQuests(date = today()) {
   const pool = HABITS.map(h => ({ key: h.key, kind: 'habit', label: h.label }));
   if (body && S.weight.goal != null) pool.unshift({ key: 'weigh', kind: 'weigh' });
   let n = seed;
+  // Tus cosas de cada día van primero; los hábitos genéricos solo rellenan hasta 6
   while (quests.length < QUEST_OPTIONS && pool.length) { quests.push(pool.splice(n % pool.length, 1)[0]); n = Math.floor(n / 7) + 3; }
   return quests;
 }
@@ -590,10 +591,15 @@ function questDone(q, date = today()) {
     case 'train': return S.train.includes(date);
     case 'advance': return ((S.activity[date] || {})[q.cid] || 0) > 0;
     case 'weigh': return S.weight.log.some(p => p.d === date);
+    case 'item': return (S.dailyDone[date] || []).includes(q.id);
     default: return !!((S.daily[date] || {}).habits || {})[q.key];
   }
 }
 function questText(q) {
+  if (q.kind === 'item') {
+    const i = S.dailyItems.find(x => x.id === q.id) || {}, st = dailyItemStreak(q.id);
+    return { title: `${i.emoji || '✅'} ${i.name || ''}`, sub: `${st > 1 ? `🔥 ${st} días seguidos` : 'Tuyo, de cada día'}${i.hour != null ? ` · aviso a las ${i.hour}:00` : ''}` };
+  }
   if (q.kind === 'train') return ui.logDay ? { title: 'Entrenar', sub: 'Márcalo si entrenaste ese día' } : { title: 'Entrena hoy', sub: 'Una rutina, correr o comba: lo que te apetezca' };
   if (q.kind === 'weigh') return { title: 'Pésate', sub: 'Apúntalo en Físico' };
   if (q.kind === 'advance') {
@@ -618,6 +624,7 @@ function activeDays() {
   const days = new Set([...S.train, ...S.weight.log.map(p => p.d), ...S.sessions.map(x => x.d), ...S.shielded]);
   Object.entries(S.activity).forEach(([d, v]) => { if (Object.values(v).some(n => n > 0)) days.add(d); });
   Object.entries(S.daily).forEach(([d, v]) => { if (v.chest || Object.values(v.habits || {}).some(Boolean)) days.add(d); });
+  Object.entries(S.dailyDone || {}).forEach(([d, ids]) => { if (ids && ids.length) days.add(d); });
   return days;
 }
 function mood() {
@@ -1881,34 +1888,29 @@ function viewLogBanner() {
   return `<div class="log-banner"><span>✏️ Apuntando para <b>${dayWord(ui.logDay)}</b> (${d})</span><button data-act="logDay" data-k="0">Volver a hoy</button></div>`;
 }
 function viewDaily() {
-  const date = logDate(), quests = dailyQuests(date), done = quests.filter(q => questDone(q, date)).length, chest = (S.daily[date] || {}).chest, ready = done >= QUEST_NEED && !chest;
-  return html`<section class="daily"><div class="edit-row spread"><h2 class="sec-t">Misiones ${deDay(ui.logDay || 0)}</h2><span class="label num">${Math.min(done, QUEST_NEED)}/${QUEST_NEED}</span></div>
-    <p class="hint q-hint">Elige: haz ${QUEST_NEED} de estas ${quests.length} y abres el cofre.</p>
+  const date = logDate(), quests = dailyQuests(date), done = quests.filter(q => questDone(q, date)).length, chest = (S.daily[date] || {}).chest, ready = done >= QUEST_NEED && !chest, edit = ui.dailyEdit;
+  return html`<section class="daily"><div class="edit-row spread"><h2 class="sec-t">Misiones ${deDay(ui.logDay || 0)}</h2><span class="label num">${Math.min(done, QUEST_NEED)}/${QUEST_NEED}</span>
+      <button class="btn ghost sm" data-act="dailyEdit">${edit ? 'Listo' : 'Editar'}</button></div>
+    <p class="hint q-hint">Elige: haz ${QUEST_NEED} cualesquiera y abres el cofre.</p>
     <ul class="quests">${quests.map(q => {
       const ok = questDone(q, date), t = questText(q);
+      if (q.kind === 'item') return `<li><button class="quest di ${ok ? 'done' : ''}" data-pk="q-${esc(q.key)}" ${edit ? '' : `data-act="dailyToggle" data-id="${q.id}"`}><span class="check">${GLYPH.check}</span><span class="txt"><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></span>${edit ? `<span class="di-x" data-act="dailyDelete" data-id="${q.id}" role="button" aria-label="Borrar">${ui.armed === q.id ? '¿Borrar?' : '✕'}</span>` : ''}</button></li>`;
       const act = q.kind === 'habit' ? `data-act="toggleHabit" data-k="${q.key}"` : q.kind === 'train' && ui.logDay ? 'data-act="toggleTrainedToday"' : q.kind === 'advance' ? `data-act="open" data-id="${q.cid}"` : 'data-act="open" data-id="fisico"';
       return `<li><button class="quest ${ok ? 'done' : ''}" data-pk="q-${esc(q.key || q.cid || q.kind)}" ${act}><span class="check">${GLYPH.check}</span><span class="txt"><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></span>${q.kind === 'habit' || (q.kind === 'train' && ui.logDay) ? '' : `<span class="go">${GLYPH.chev}</span>`}</button></li>`;
     })}</ul>
+    ${ui.dailyForm ? viewDailyForm() : edit || !S.dailyItems.length ? `<button class="btn add-ex" data-act="dailyForm">+ Añadir algo tuyo de cada día${S.dailyItems.length ? '' : ' (pastilla, creatina…)'}</button>` : ''}
     <div class="chest ${ready ? 'ready' : chest ? 'opened' : ''}"><img src="${chest ? IMG.chestOpen : IMG.chest}" alt="">
       <div class="txt">${chest ? `<b>Cofre abierto</b><small class="num">+${chest.coins} monedas · +${chest.xp} XP${chest.gold ? ' · ¡dorado!' : ''}</small>`
         : ready ? `<b>¡Cofre listo!</b><small>Has hecho ${QUEST_NEED}. Ábrelo.</small>` : `<b>Cofre del día</b><small>${done ? `Te ${QUEST_NEED - done === 1 ? 'falta 1' : 'faltan ' + (QUEST_NEED - done)}` : `Haz ${QUEST_NEED} misiones cualesquiera`} para abrirlo</small>`}</div>
       ${when(ready, '<button class="btn dark" data-act="openChest">Abrir</button>')}</div></section>`;
 }
-function viewDailyItems() {
-  const date = logDate(), done = new Set(S.dailyDone[date] || []), items = S.dailyItems, edit = ui.dailyEdit;
-  const form = ui.dailyForm ? html`<div class="di-form"><div class="chips">${DAILY_PRESETS.filter(([, n]) => !items.some(i => i.name === n)).map(([e, n]) => `<button class="chip-btn" data-act="dailyPreset" data-k="${esc(e + '|' + n)}">${e} ${esc(n)}</button>`).join('')}</div>
+function viewDailyForm() {
+  const items = S.dailyItems;
+  return html`<div class="di-form"><div class="chips">${DAILY_PRESETS.filter(([, n]) => !items.some(i => i.name === n)).map(([e, n]) => `<button class="chip-btn" data-act="dailyPreset" data-k="${esc(e + '|' + n)}">${e} ${esc(n)}</button>`).join('')}</div>
       <div class="emoji-row">${DAILY_EMOJIS.map(e => `<button data-act="dailyEmoji" data-k="${e}" aria-pressed="${ui.dailyForm.emoji === e}">${e}</button>`).join('')}</div>
       <div class="inrow"><input id="di-name" autocomplete="off" maxlength="40" placeholder="Ej: Tomar la pastilla" value="${esc(ui.dailyForm.name || '')}"></div>
       <label class="fld inline"><span>Avisarme a las</span><select id="di-hour"><option value="">Sin aviso</option>${Array.from({ length: 18 }, (_, i) => i + 6).map(h => `<option value="${h}" ${ui.dailyForm.hour === h ? 'selected' : ''}>${h}:00</option>`).join('')}</select></label>
-      <div class="edit-row"><button class="btn primary" data-act="dailySave">Añadir</button><button class="btn ghost" data-act="dailyForm">Cancelar</button></div></div>` : '';
-  if (!items.length && !ui.dailyForm) return html`<section class="daily-items empty"><div class="edit-row spread"><h2 class="sec-t">Cada día</h2></div>
-    <button class="teaser" data-act="dailyForm"><span class="teaser-ico">💊</span><span class="txt"><b>Lo que haces cada día</b><small>Una pastilla, la creatina, apuntar la comida… Márcalo cada día y no se te olvida.</small></span><span class="go">${GLYPH.plus}</span></button></section>`;
-  const n = items.filter(i => done.has(i.id)).length;
-  return html`<section class="daily-items"><div class="edit-row spread"><h2 class="sec-t">Cada día</h2><span class="label num">${n}/${items.length}</span>
-      <button class="btn ghost sm" data-act="dailyEdit">${edit ? 'Listo' : 'Editar'}</button></div>
-    <ul class="quests">${items.map(i => { const ok = done.has(i.id), st = dailyItemStreak(i.id);
-      return `<li><button class="quest di ${ok ? 'done' : ''}" data-pk="d-${i.id}" ${edit ? '' : `data-act="dailyToggle" data-id="${i.id}"`}><span class="check">${ok ? GLYPH.check : `<span class="di-e">${i.emoji || '✅'}</span>`}</span><span class="txt"><b>${esc(i.name)}</b><small>${st > 1 ? `🔥 ${st} días seguidos` : st === 1 ? 'Racha de 1 día' : 'Empieza la racha hoy'}${i.hour != null ? ` · aviso a las ${i.hour}:00` : ''}</small></span>${edit ? `<span class="di-x" data-act="dailyDelete" data-id="${i.id}" role="button" aria-label="Borrar">${ui.armed === i.id ? '¿Borrar?' : '✕'}</span>` : ''}</button></li>`; }).join('')}</ul>
-    ${form || `<button class="btn add-ex" data-act="dailyForm">+ Añadir algo diario</button>`}</section>`;
+      <div class="edit-row"><button class="btn primary" data-act="dailySave">Añadir</button><button class="btn ghost" data-act="dailyForm">Cancelar</button></div></div>`;
 }
 function viewWeek() {
   const trained = new Set(S.train), names = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], days = weekDays();
@@ -1951,13 +1953,35 @@ function viewNewCampaign() {
     <div class="edit-row"><button class="btn primary" data-act="createCampaign">Crear campaña</button><button class="btn ghost" data-act="toggleNewCampaign">Cancelar</button></div>
     <p class="hint">Las ya montadas las puedes editar después: cambiar misiones, añadir niveles… Las de cero empiezan con un nivel vacío.</p></section>`;
 }
+// Inicio: arriba siempre tu personaje; el resto, en el orden que cada uno quiera
+const HOME_PANELS = {
+  daily: { name: 'Misiones de hoy', view: () => viewDaily() },
+  camps: { name: 'Tus campañas', view: () => viewCampaignsHome() },
+  group: { name: 'Reto del grupo', view: () => viewGroupChallenge() },
+  week: { name: 'Esta semana (apuntar días pasados)', view: () => viewWeek() },
+  duels: { name: 'Duelos', view: () => viewDuels() },
+  vouchers: { name: 'Vales', view: () => viewMyVouchers(true) },
+  rank: { name: 'Liga de la semana', view: () => viewRankTeaser() },
+  feed: { name: 'Actividad de tus amigos', view: () => viewFeed(3) },
+  inv: { name: 'Inventario', view: () => viewInventory() },
+};
+const HOME_DEFAULT = ['daily', 'camps', 'group', 'week', 'duels', 'vouchers', 'rank', 'feed', 'inv'];
+const homePanels = () => { const saved = (S.homeOrder || []).filter(k => HOME_PANELS[k]); return [...saved, ...HOME_DEFAULT.filter(k => !saved.includes(k))]; };
 function viewHome() {
-  return viewInstallCard() + viewHero() + viewWeek() + viewDaily() + viewDailyItems() + viewMyVouchers(true) + viewDuels() + viewRankTeaser() + viewFeed(3) + html`<section class="stack"><h2 class="sec-t spread-t">Tus campañas${when(S.campaigns.length > 1, `<button class="btn ghost sm" data-act="sortCamps">${ui.sortCamps ? 'Listo' : 'Ordenar'}</button>`)}</h2>
+  const list = homePanels();
+  return viewInstallCard() + viewHero() + list.map(k => HOME_PANELS[k].view()).join('')
+    + (ui.sortHome ? html`<section class="panel nofold porder"><h3>Orden del inicio <span class="label">Toca las flechas</span></h3>
+      <ol>${list.map((k, i) => `<li><span>${HOME_PANELS[k].name}</span><span class="pbtns"><button class="icon-b" data-act="homeMove" data-k="${k}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir">↑</button><button class="icon-b" data-act="homeMove" data-k="${k}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="Bajar">↓</button></span></li>`).join('')}</ol>
+      <div class="edit-row">${when(S.homeOrder, '<button class="btn ghost sm" data-act="homeReset">Orden de siempre</button>')}<button class="btn primary sm" data-act="sortHome">Listo</button></div></section>`
+      : '<button class="btn ghost sm home-sort" data-act="sortHome">↕ Ordenar el inicio</button>');
+}
+function viewCampaignsHome() {
+  return html`<section class="stack"><h2 class="sec-t spread-t">Tus campañas${when(S.campaigns.length > 1, `<button class="btn ghost sm" data-act="sortCamps">${ui.sortCamps ? 'Listo' : 'Ordenar'}</button>`)}</h2>
     ${ui.sortCamps ? `<ol class="porder-list">${S.campaigns.map((c, i) => `<li><span class="dot" style="background:${colorVar(c)}">${ICONS[c.icon] || ICONS.star}</span><span class="nm">${esc(c.name)}</span><span class="pbtns"><button class="icon-b" data-act="campMove" data-id="${c.id}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir ${esc(c.name)}">↑</button><button class="icon-b" data-act="campMove" data-id="${c.id}" data-d="1" ${i < S.campaigns.length - 1 ? '' : 'disabled'} aria-label="Bajar ${esc(c.name)}">↓</button></span></li>`).join('')}</ol><p class="hint">Este orden es el de aquí y el de la barra de abajo.</p>`
     : `<div class="grid">${S.campaigns.map(viewCampaignCard).join('')}
-    <button class="cc add" data-act="toggleNewCampaign">${GLYPH.plus}Nueva campaña</button></div>`}</section>`
-    + when(ui.addingCampaign, viewNewCampaign()) + viewInventory();
+    <button class="cc add" data-act="toggleNewCampaign">${GLYPH.plus}Nueva campaña</button></div>`}</section>${when(ui.addingCampaign, viewNewCampaign())}`;
 }
+function viewGroupChallenge() { return ''; }
 function viewNav() {
   const body = S.campaigns.find(c => c.tracker === 'body'), cur = ui.view.startsWith('rt:') && body ? body.id : ui.view;
   const item = (id, label, icon) => `<button data-act="open" data-id="${id}" aria-label="${esc(label)}" ${cur === id ? 'aria-current="page"' : ''}>${icon}</button>`;
@@ -2932,6 +2956,9 @@ const actions = {
       if (s.weight.start == null) s.weight.start = kg;
     });
   },
+  sortHome: () => { ui.sortHome = !ui.sortHome; render(); if (ui.sortHome) { const e = document.querySelector('.porder'); if (e) e.scrollIntoView({ block: 'center' }); } },
+  homeMove: el => update(s => { const list = homePanels(), i = list.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; s.homeOrder = list; }, { reward: false }),
+  homeReset: () => update(s => { delete s.homeOrder; }, { reward: false }),
   sortCamps: () => { ui.sortCamps = !ui.sortCamps; render(); },
   campMove: el => update(s => {
     const i = s.campaigns.findIndex(c => c.id === el.dataset.id), j = i + +el.dataset.d;
