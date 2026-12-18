@@ -1858,6 +1858,16 @@ function viewFeed(limit) {
   return html`<section class="feed"><div class="edit-row spread"><h2 class="sec-t">${limit ? 'Lo último' : 'Actividad'}</h2>${limit && (ui.feed || []).length > limit ? '<button class="btn ghost" data-act="open" data-id="ranking">Ver todo</button>' : ''}</div>
     ${list.length ? `<ul class="fl">${list.map(viewFeedItem).join('')}</ul>` : `<p class="hint">${ui.feed ? 'Aún no hay nada. Supera un nivel, entrena o abre un cofre y saldrá aquí para los demás.' : 'Cargando…'}</p>`}</section>`;
 }
+/** Debajo del ranking: eliges a alguien en un desplegable y ves de dónde saca su XP esta semana. */
+function viewXpFrom(rows) {
+  if (!rows.length) return '';
+  const sel = rows.find(r => r.user_id === ui.xpFrom) || rows.find(r => r.me) || rows[0];
+  const parts = weekPartsOf(sel), max = Math.max(1, ...parts.map(p => p[1]));
+  return html`<div class="xpf"><label class="fld"><span>¿De dónde saca los puntos esta semana?</span>
+      <select data-act-change="xpFrom">${rows.map(r => `<option value="${esc(r.user_id)}" ${r === sel ? 'selected' : ''}>${esc(r.name)}${r.me ? ' (tú)' : ''} · ${r.week_xp} XP</option>`).join('')}</select></label>
+    ${parts.length ? `<ul class="xp-from">${parts.map(([k, v]) => `<li><span>${esc(k)}</span><i style="--w:${Math.round(v / max * 100)}%"></i><b class="num">+${v}</b></li>`).join('')}</ul>`
+      : `<p class="hint">${sel.week_xp ? 'Aún no se ve el detalle: le llegará cuando abra la app.' : 'Esta semana aún no ha sumado XP.'}</p>`}</div>`;
+}
 function viewRanking() {
   const left = daysLeftInWeek(), tab = ui.rankTab;
   const head = html`<section class="c-hero rank-hero"><span class="pill">${GLYPH.trophy}Ranking</span>
@@ -1884,9 +1894,9 @@ function viewRanking() {
     body = html`<ol class="ranking">${rows.map((r, i) => {
       const value = tab === 'week' ? r.week_xp : r.xp;
       return `<li class="${r.me ? 'me' : ''} ${i < 3 ? 'top top' + (i + 1) : ''}"><button class="rank-row" data-act="openPlayer" data-id="${esc(r.user_id)}"><span class="pos num">${i + 1}</span>${avatar(r)}
-        <span class="who"><b>${esc(r.name)}${r.me ? ' <em>tú</em>' : ''}</b><small class="num">Nivel ${r.level} · racha ${r.streak} ${r.streak === 1 ? 'día' : 'días'}${tab === 'week' && !weekPartsOf(r).length ? ` · ${r.chests_week} ${r.chests_week === 1 ? 'cofre' : 'cofres'}` : ''}</small>${tab === 'week' && weekPartsOf(r).length ? `<small class="from num">${weekPartsOf(r).slice(0, 2).map(([k, v]) => `${esc(k)} <b>+${v}</b>`).join(' · ')}</small>` : ''}</span>
+        <span class="who"><b>${esc(r.name)}${r.me ? ' <em>tú</em>' : ''}</b><small class="num">Nivel ${r.level} · racha ${r.streak} ${r.streak === 1 ? 'día' : 'días'}${tab === 'week' ? ` · ${r.chests_week} ${r.chests_week === 1 ? 'cofre' : 'cofres'}` : ''}</small></span>
         <span class="score num">${value}<small>XP</small></span></button></li>`;
-    })}</ol>${when(rows.length < 2, '<p class="hint">De momento estás tú solo. Dale a Invitar y pásale el enlace a quien quieras retar.</p>')}`;
+    })}</ol>${when(rows.length < 2, '<p class="hint">De momento estás tú solo. Dale a Invitar y pásale el enlace a quien quieras retar.</p>')}${viewXpFrom(rows)}`;
     return head + viewPlaza(rows) + `<p class="hint center">Toca a alguien para ver su perfil.</p><section class="panel">${body}</section>` + (ui.rivalsPicker || '') + viewFeed();
   }
   return head + `<section class="panel">${body}</section>`;
@@ -1983,7 +1993,7 @@ function viewNewCampaign() {
 const HOME_PANELS = {
   daily: { name: 'Misiones de hoy', view: () => viewDaily() },
   camps: { name: 'Tus campañas', view: () => viewCampaignsHome() },
-  group: { name: 'Reto del grupo', view: () => viewGroupChallenge() },
+  group: { name: 'Jefe de la semana (en grupo)', view: () => viewGroupChallenge() },
   week: { name: 'Esta semana (apuntar días pasados)', view: () => viewWeek() },
   duels: { name: 'Duelos', view: () => viewDuels() },
   rank: { name: 'Liga de la semana', view: () => viewRankTeaser() },
@@ -2031,11 +2041,12 @@ function groupMine() {
   const mon = mondayKey(), days = activeDays();
   return { w: mon, trains: new Set(S.train.filter(d => d >= mon)).size, active: [...days].filter(d => d >= mon && d <= today()).length };
 }
+// Cada semana sale un jefe: tiene tanta vida como el objetivo y cada cosa que hacéis le quita
 const GROUP_KINDS = [
-  { k: 'trains', per: 2, title: n => `Entre todos, ${n} días de entreno`, unit: 'entrenos', val: r => r.wk.trains },
-  { k: 'active', per: 4, title: n => `Entre todos, ${n} días haciendo algo`, unit: 'días', val: r => r.wk.active },
-  { k: 'chests', per: 3, title: n => `Entre todos, ${n} cofres abiertos`, unit: 'cofres', val: r => r.chests_week || 0 },
-  { k: 'xp', per: 120, title: n => `Entre todos, ${n} XP esta semana`, unit: 'XP', val: r => r.week_xp || 0 },
+  { k: 'trains', per: 2, boss: 'El Sofá', img: 'sofa', how: 'Cada día de entreno le quita 1 de vida', unit: 'entrenos', val: r => r.wk.trains },
+  { k: 'active', per: 4, boss: 'La Pereza', img: 'pereza', how: 'Cada día que alguien hace algo le quita 1', unit: 'días', val: r => r.wk.active },
+  { k: 'chests', per: 3, boss: 'El Dragón Avaro', img: 'dragon', how: 'Cada cofre que abrís le quita 1', unit: 'cofres', val: r => r.chests_week || 0 },
+  { k: 'xp', per: 120, boss: 'El Lunes', img: 'lunes', how: 'Cada XP que ganáis es un golpe', unit: 'XP', val: r => r.week_xp || 0 },
 ];
 function groupChallenge() {
   if (!cloud.user || ui.rankingState !== 'ok') return null;
@@ -2075,13 +2086,15 @@ function viewStarter() {
 function viewGroupChallenge() {
   const g = groupChallenge();
   if (!g) return '';
-  const p = Math.min(1, g.total / g.target), daysLeft = 7 - ((dayNum(today()) - dayNum(g.mon)));
-  return html`<section class="panel nofold group ${g.done ? 'done' : ''}"><h3>Reto del grupo <span class="label">${g.done ? '¡Conseguido!' : `quedan ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`}</span></h3>
-    <p class="g-title">${g.kind.title(g.target)}</p>
-    <div class="g-bar"><i style="width:${(p * 100).toFixed(1)}%"></i><b class="num">${g.total}/${g.target} ${g.kind.unit}</b></div>
-    ${when(g.parts.length, `<div class="g-parts">${g.parts.map(({ r, v }) => `<span class="g-p">${avatar(r)}<b class="num">${v}</b></span>`).join('')}</div>`)}
-    ${g.done ? (g.claimed ? `<p class="hint">Premio recogido: +${GROUP_PRIZE.coins} monedas y +${GROUP_PRIZE.xp} XP para cada uno.</p>` : `<button class="btn primary" data-act="groupClaim">Recoger premio: +${GROUP_PRIZE.coins} monedas · +${GROUP_PRIZE.xp} XP</button>`)
-      : `<p class="hint">Si lo conseguís, cada uno gana +${GROUP_PRIZE.coins} monedas y +${GROUP_PRIZE.xp} XP. Todo suma, vayas primero o último.</p>`}</section>`;
+  const hp = Math.max(0, g.target - g.total), p = hp / g.target, daysLeft = 7 - (dayNum(today()) - dayNum(g.mon));
+  const top = g.parts[0];
+  return html`<section class="panel nofold gboss ${g.done ? 'dead' : ''}"><div class="gb-head"><span class="label">Jefe de la semana</span><span class="label">${g.done ? '¡Derrotado!' : `quedan ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`}</span></div>
+    <div class="gb-main"><img class="gb-img" src="assets/bosses/${g.kind.img}.png" alt="" onerror="this.onerror=null;this.src='${IMG.boss}'">
+      <div class="gb-txt"><b class="gb-name">${g.kind.boss}</b><small>${g.kind.how}. Entre todos tenéis que quitarle ${g.target}.</small>
+        <div class="gb-hp" role="progressbar" aria-valuenow="${hp}" aria-valuemin="0" aria-valuemax="${g.target}" aria-label="Vida del jefe"><i style="width:${(p * 100).toFixed(1)}%"></i><b class="num">${g.done ? 'KO' : `${hp}/${g.target} de vida`}</b></div></div></div>
+    ${when(g.parts.length, `<div class="g-parts"><span class="label">Golpes</span>${g.parts.map(({ r, v }) => `<span class="g-p ${top && r === top.r && !g.done ? 'mvp' : ''}">${avatar(r)}<b class="num">−${v}</b></span>`).join('')}</div>`)}
+    ${g.done ? (g.claimed ? `<p class="hint">Botín recogido: +${GROUP_PRIZE.coins} monedas y +${GROUP_PRIZE.xp} XP para cada uno.</p>` : `<button class="btn primary" data-act="groupClaim">Recoger el botín: +${GROUP_PRIZE.coins} monedas · +${GROUP_PRIZE.xp} XP</button>`)
+      : `<p class="hint">Si lo tumbáis antes del domingo, cada uno se lleva +${GROUP_PRIZE.coins} monedas y +${GROUP_PRIZE.xp} XP. Todos los golpes cuentan.</p>`}</section>`;
 }
 function viewNav() {
   const body = S.campaigns.find(c => c.tracker === 'body'), cur = ui.view.startsWith('rt:') && body ? body.id : ui.view;
@@ -2656,18 +2669,30 @@ function viewMap(c) {
       ${nodes}</div>
     <div class="map">${viewLevel(c, c.levels[sel], sel, current, true)}</div></section>`;
 }
+// Cada campaña tiene su jefe (generados en 3D con el mismo estilo que los personajes)
+const BOSS_ART = {
+  carnet: ['carnet', 'El Coche Gruñón'], fisico: ['fisico', 'El Gandul'], ahorro: ['ahorro', 'El Cerdito Tragón'], examen: ['libro', 'El Libraco'],
+  leer: ['libro', 'El Libraco'], movil: ['movil', 'El Móvil Pegajoso'], baile: ['baile', 'La Bola Disco'], correr: ['correr', 'La Zapatilla Vaga'],
+  idioma: ['idioma', 'El Bocazas'], skate: ['skate', 'La Tabla Rebelde'], fumar: ['humo', 'La Nube de Humo'], cocina: ['cocina', 'La Olla Gruñona'],
+};
+const BOSS_WORDS = [[/coche|carnet|conduc/, 'carnet'], [/gym|fisic|muscul|peso|entren/, 'fisico'], [/ahorr|dinero|gasto/, 'ahorro'], [/examen|estudi|leer|libro|lectura|oposic/, 'leer'], [/movil|pantalla|redes/, 'movil'], [/baile|bail|danza/, 'baile'], [/correr|running|carrera|km/, 'correr'], [/idioma|ingles|frances|aleman|italiano|japones/, 'idioma'], [/skate|patin/, 'skate'], [/fumar|humo|tabaco|vape/, 'fumar'], [/cocin|receta|comer/, 'cocina']];
+function bossArt(c) {
+  const key = c.tracker === 'body' ? 'fisico' : BOSS_ART[c.id] ? c.id : BOSS_ART[c.tpl] ? c.tpl : (BOSS_WORDS.find(([re]) => re.test(normTxt(c.name))) || [])[1];
+  const a = BOSS_ART[key] || ['golem', 'El Gólem'];
+  return { img: `assets/bosses/${a[0]}.png`, name: a[1] };
+}
 function viewBoss(c) {
   const b = boss(c);
   if (!b) return '';
-  const hp = Math.round(b.hp * 100), weak = !b.defeated && hp === 0;
+  const art = bossArt(c), hp = Math.round(b.hp * 100), weak = !b.defeated && hp === 0;
   const msg = b.defeated ? 'Derrotado. Campaña superada.'
-    : weak ? 'Sin vida. Ahora te toca rematarlo en el último nivel.'
-    : `${b.left === 1 ? 'Queda 1 misión' : 'Quedan ' + b.left + ' misiones'} para dejarlo sin vida.`;
-  return html`<section class="boss ${b.defeated ? 'defeated' : ''} ${weak ? 'weak' : ''} ${ui.bossHit === c.id ? 'hit' : ''}">
-    <img src="${IMG.boss}" alt="">
-    <div class="txt"><span class="label">${esc(b.level.name)}</span><b>${esc(b.target || 'El jefe')}</b>
-      <div class="hp" role="meter" aria-valuenow="${hp}" aria-valuemin="0" aria-valuemax="100" aria-label="Vida del jefe"><i style="width:${hp}%"></i></div>
-      <small class="num">${b.defeated ? '' : `HP ${hp}/100 · `}${msg}</small></div></section>`;
+    : weak ? 'Está sin vida: remátalo completando el último nivel.'
+    : `Cada misión que completas es un golpe. ${b.left === 1 ? 'Te queda 1' : 'Te quedan ' + b.left}.`;
+  return html`<section class="cboss ${b.defeated ? 'dead' : ''} ${weak ? 'weak' : ''} ${ui.bossHit === c.id ? 'hit' : ''}">
+    <div class="cb-art"><img src="${art.img}" alt="" onerror="this.onerror=null;this.src='${IMG.boss}'">${b.defeated ? '<span class="cb-ko">KO</span>' : ''}</div>
+    <div class="cb-txt"><span class="label">${/jefe/i.test(b.level.name) ? 'Jefe final' : 'Jefe final · ' + esc(b.level.name)}</span><b class="cb-name">${art.name}</b>
+      <div class="cb-hp" role="meter" aria-valuenow="${hp}" aria-valuemin="0" aria-valuemax="100" aria-label="Vida del jefe"><i style="width:${hp}%"></i><b class="num">${b.defeated ? 'KO' : `${hp}/100`}</b></div>
+      <small>${msg}</small>${when(!b.defeated && b.target, `<small class="cb-goal">Para tumbarlo: <b>${esc(b.target)}</b></small>`)}</div></section>`;
 }
 function viewShop() {
   const have = coins(), recent = S.purchases.slice(-6).reverse();
@@ -3726,6 +3751,7 @@ document.addEventListener('input', ev => {
   if (row) { row[t.dataset.f] = t.value; saveDraft(); }
 });
 document.addEventListener('change', ev => {
+  if (ev.target.dataset && ev.target.dataset.actChange === 'xpFrom') { ui.xpFrom = ev.target.value; render(); return; }
   if (ev.target.dataset && ev.target.dataset.actChange === 'pushHour2') { avisos.hour2 = ev.target.value === '' ? null : +ev.target.value; savePushLocal(); pushSync(true); toast(avisos.hour2 == null ? 'Solo un recordatorio al día' : `También te recordaré a las ${avisos.hour2}:00`); return; }
   if (ev.target.dataset && ev.target.dataset.actChange === 'pushHour') { avisos.hour = +ev.target.value; savePushLocal(); pushSync(true); toast(`Te recordaré a las ${avisos.hour}:00 si te faltan misiones`); return; }
 });
