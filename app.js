@@ -2038,8 +2038,9 @@ const HOME_PANELS = {
   rank: { name: 'Liga de la semana', view: () => viewRankTeaser() },
   feed: { name: 'Actividad de tus amigos', view: () => viewFeed(3) },
   inv: { name: 'Inventario', view: () => viewInventory() },
+  vouchers: { name: 'Invitaciones', view: () => viewMyVouchers(true) },
 };
-const HOME_DEFAULT = ['daily', 'camps', 'group', 'feed', 'week', 'duels', 'rank', 'inv'];
+const HOME_DEFAULT = ['daily', 'camps', 'group', 'feed', 'week', 'duels', 'vouchers', 'rank', 'inv'];
 const homePanels = () => { const saved = (S.homeOrder || []).filter(k => HOME_PANELS[k]); return [...saved, ...HOME_DEFAULT.filter(k => !saved.includes(k))]; };
 /** Reacciones que te han hecho los demás desde la última vez que miraste. */
 function reactsToMe() {
@@ -2736,11 +2737,12 @@ function viewBoss(c) {
 function viewShop() {
   const have = coins(), recent = S.purchases.slice(-6).reverse();
   return html`<section class="c-hero shop-hero"><span class="pill">${GLYPH.bag}Tienda</span>
-    <h2>Tus recompensas</h2><p>Escudos para tu racha y cosas para tu personaje.</p>
+    <h2>Tus recompensas</h2><p>Canjea monedas por planes con tus amigos, escudos para tu racha y cosas para tu personaje.</p>
     <div class="row"><span class="big num coins-big"><img src="${IMG.coin}" alt=""><span data-count="shop">${have}</span></span></div></section>
     <section class="shield-card ${S.shields ? 'has' : ''}"><div class="shield-ico">🛡️<b class="num">${S.shields}</b></div>
       <div class="txt"><b>Escudo de racha</b><small>Si un día no haces nada, se gasta solo y tu racha sigue. Puedes tener ${SHIELD_MAX}.</small>${coinBadge(SHIELD_COST)}</div>
       ${S.shields >= SHIELD_MAX ? '<span class="owned">Al máximo</span>' : have >= SHIELD_COST ? `<button class="btn ${ui.armed === 'buy:shield' ? 'primary' : 'dark'}" data-act="buyShield">${ui.armed === 'buy:shield' ? '¿Comprar?' : 'Comprar'}</button>` : `<span class="need num">Te faltan ${SHIELD_COST - have}</span>`}</section>
+    ${viewInviteShop(have)}${viewMyVouchers(false)}
     <section class="panel"><h3>Armario especial <span class="label">para tu personaje</span></h3>
       <ul class="wardrobe">${Object.entries(Character.PREMIUM).map(([key, def]) => {
         const [field, value] = key.split(':'), st = unlockState(key), armed = ui.armed === 'ward:' + key;
