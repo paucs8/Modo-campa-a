@@ -156,8 +156,10 @@ const shortDate = key => new Date(key + 'T12:00').toLocaleDateString('es-ES', { 
 const pct = p => Math.round(p * 100);
 const colorVar = c => `var(--${c.color || 'lilac'})`;
 // Color del jugador: cualquier color (hex). Los nombres antiguos se traducen.
-const NAMED_COLORS = { lilac: '#C7B5FF', orange: '#FFB547', blue: '#8C9EFF', lime: '#C5E86C', pink: '#FF8AD0', red: '#E5483C' };
-const colorHex = c => (NAMED_COLORS[c] || (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#C7B5FF'));
+// Tema espresso: los colores antiguos (más chillones) se ven con su versión cálida
+const NAMED_COLORS = { lilac: '#D9BC8C', orange: '#E9B872', blue: '#AEB9CF', lime: '#FCE58E', pink: '#E2A58F', red: '#F08068' };
+const WARM = { '#c7b5ff': '#D9BC8C', '#ffb547': '#E9B872', '#8c9eff': '#AEB9CF', '#c5e86c': '#FCE58E', '#ff8ad0': '#E2A58F', '#e5483c': '#F08068', '#7fd8c9': '#A9C9B8', '#1f1f24': '#3A2D20' };
+const colorHex = c => (NAMED_COLORS[c] || (/^#[0-9a-f]{6}$/i.test(c || '') ? WARM[c.toLowerCase()] || c : '#D9BC8C'));
 const inkFor = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.32 ? '#111111' : '#FFFFFF'; };
 const rankFor = L => RANKS[Math.min(L - 1, RANKS.length - 1)];
@@ -1350,7 +1352,7 @@ function viewAxis(state, look = S.look) {
 }
 const heroStyle = () => { const bg = colorHex(S.color), ink = inkFor(bg); return `style="--hero-bg:${bg};--hero-ink:${ink}" data-ink="${ink === '#111111' ? 'dark' : 'light'}"`; };
 const coinBadge = (n, count) => `<span class="coins num"><img src="${IMG.coin}" alt=""><span ${count ? `data-count="${count}"` : ''}>${n}</span></span>`;
-const PLAYER_COLORS = ['#C7B5FF', '#FFB547', '#8C9EFF', '#C5E86C', '#FF8AD0', '#E5483C', '#7FD8C9', '#1F1F24'];
+const PLAYER_COLORS = ['#D9BC8C', '#E9B872', '#AEB9CF', '#FCE58E', '#E2A58F', '#F08068', '#A9C9B8', '#3A2D20'];
 /** Muestras de color más un selector libre para cualquier color. */
 const viewColorPicker = (current, act, field = '') => {
   const cur = colorHex(current), custom = !PLAYER_COLORS.some(c => c.toLowerCase() === cur.toLowerCase());

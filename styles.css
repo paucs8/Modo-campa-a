@@ -1329,3 +1329,106 @@ details.wlog li .del{font-size:12px}
 .tq-now{display:flex;align-items:center;gap:8px;width:100%;padding:10px 4px 2px;background:none;border:0;border-top:1px solid var(--soft-line);color:var(--muted);font-size:13px;text-align:left}
 .tq-now svg{width:14px;height:14px;flex:none}
 .tq-now b{color:var(--ink)}
+
+/* ============================================================
+   Tema espresso (rediseño dic 2026): marrón oscuro, amarillo mantequilla y caramelo.
+   Va al final para pisar lo anterior sin tocar cada regla.
+   ============================================================ */
+:root:root,:root:root[data-theme]{
+  color-scheme:dark;
+  --bg:#15100B; --surface:#2A2017; --surface2:#3A2D20; --line:#F6EFE4; --soft-line:#3E3226;
+  --ink:#F6EFE4; --muted:#A8998A; --on-ink:#21180F;
+  --lilac:#D9BC8C; --orange:#E9B872; --blue:#AEB9CF; --lime:#FCE58E; --pink:#E2A58F; --red:#F08068;
+  --butter:#FCE58E; --tan:#8C6B48; --tan2:#A07D57; --nav:#241A12;
+  --on-color:#21180F;
+  --f:"Urbanist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --r:26px;
+}
+html{background:#15100B}
+body{background:radial-gradient(120% 420px at 30% -60px,#3B2A1A 0%,rgba(59,42,26,0) 100%) no-repeat,var(--bg);font-size:15.5px}
+.sec-t{font-weight:700;letter-spacing:-.02em;font-size:24px}
+
+/* Cabecera: botones redondos marrones */
+.avatar{border:0;background:#4A3826}
+.sync{border:0;background:var(--surface2);width:48px;height:48px}
+.hello{text-align:left}
+.top{grid-template-columns:52px 1fr 48px}
+.top .avatar{width:52px;height:52px}
+
+/* Bloque principal: tarjeta de color con brillo, como una tarjeta metalizada */
+.hero,.c-hero{background-image:radial-gradient(70% 90% at 85% 20%,rgba(255,255,255,.32),transparent 60%),linear-gradient(120deg,rgba(255,255,255,.10),rgba(0,0,0,.12))!important;color:var(--hero-ink,#21180F)}
+.hero .char{filter:drop-shadow(0 10px 14px rgba(0,0,0,.35))}
+.pill{background:#21180F;color:var(--ink)}
+.xpbar{background:rgba(33,24,15,.18)}
+.xpbar i{background:#21180F}
+.hero-stats span,.coins-btn{background:rgba(33,24,15,.12);color:#21180F}
+.say{background:#F6EFE4;color:#21180F;box-shadow:none}
+
+/* Paneles */
+.panel{background:var(--surface);border-radius:var(--r)}
+.panel h3{font-weight:700}
+
+/* Botones: rellenos, sin borde */
+.btn{border:0;background:var(--surface2);color:var(--ink);border-radius:18px;padding:10px 16px;font-weight:700}
+.btn.primary{background:var(--butter);color:#21180F}
+.btn.dark{background:#21180F;color:var(--ink)}
+.btn.ghost{background:none}
+.btn.danger{background:rgba(240,128,104,.14);color:var(--red)}
+.btn.wide{padding:15px;font-size:16px}
+.btn.on-color{background:#21180F;color:var(--ink)}
+.btn.sm{padding:7px 13px;border-radius:14px}
+
+/* Selectores y chips */
+.seg span,.chip-btn{border:0;background:var(--surface2);color:var(--ink);border-radius:999px;padding:8px 14px}
+.seg input:checked+span,.chip-btn[aria-pressed="true"]{background:var(--butter);color:#21180F}
+.chip-btn.locked{border:1.5px dashed var(--soft-line);background:none}
+.seg-tabs{background:rgba(33,24,15,.14)}
+.seg-tabs button{color:#21180F}
+.seg-tabs button[aria-selected="true"]{background:#21180F;color:var(--ink)}
+.icons button{border:0;background:var(--surface2)}
+.icons button[aria-pressed="true"]{background:var(--butter);color:#21180F}
+
+/* Misiones */
+.quest{background:var(--surface);border-radius:20px}
+.quest .check{border-color:var(--tan2)}
+.quest.done .check{background:var(--butter);border-color:var(--butter);color:#21180F}
+
+/* Campos */
+input,select,textarea{background:var(--surface2);color:var(--ink);border-color:transparent}
+
+/* Barra de abajo */
+.nav{background:var(--nav);border-radius:26px;padding:9px;box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.nav button{border-radius:18px;height:54px;color:var(--muted)}
+.nav button[aria-current="page"]{background:var(--butter);color:#21180F}
+
+/* Avisos */
+.toast{background:var(--butter);color:#21180F}
+.lvlup>div{background:var(--butter);color:#21180F}
+body{font-weight:500}
+.seg-tabs{background:var(--surface)}
+.seg-tabs button{color:var(--muted)}
+.seg-tabs button[aria-selected="true"]{background:var(--butter);color:#21180F}
+.hero .seg-tabs,.c-hero .seg-tabs{background:rgba(33,24,15,.14)}
+.hero .seg-tabs button,.c-hero .seg-tabs button{color:#21180F}
+.hero .seg-tabs button[aria-selected="true"],.c-hero .seg-tabs button[aria-selected="true"]{background:#21180F;color:var(--ink)}
+.shield-card{background:var(--surface2);color:var(--ink);box-shadow:none}
+.rank-hero{background:#C9A577}
+.teaser{background:var(--surface2);color:var(--ink)}
+.day{border:0;background:var(--surface);border-radius:20px}
+.day.done,.day.on{background:var(--surface2)}
+.day.today,.day.sel{background:var(--butter);color:#21180F}
+.day.today .d,.day.sel .d{color:#21180F;opacity:.7}
+.day.today:not(.sel){background:var(--surface2);color:var(--ink);box-shadow:inset 0 0 0 2px var(--butter)}
+.day.sel:not(.today){background:var(--tan);color:var(--ink)}
+.day-switch{border:0}
+.day-switch button[aria-selected="true"]{background:var(--butter);color:#21180F}
+:root:root{--glass:var(--surface);--hairline:rgba(255,236,210,.05);--shine:rgba(255,236,210,.05)}
+body::before{background:radial-gradient(60% 50% at 25% 10%,rgba(140,107,72,.32),transparent 70%)}
+.panel{background:var(--surface);box-shadow:inset 0 1px 0 var(--shine)}
+.quest{background:var(--surface)}
+.quest.done{background:color-mix(in srgb,var(--butter) 12%,var(--surface))}
+.hero::before,.cc::before,.c-hero::before{background:radial-gradient(120% 80% at 0% 0%,rgba(255,255,255,.35),transparent 50%),linear-gradient(160deg,transparent 40%,rgba(0,0,0,.16))}
+.nav{background:color-mix(in srgb,var(--nav) 92%,transparent);border:0}
+.nav button[aria-current="page"]{box-shadow:none}
+.boss{background:radial-gradient(90% 120% at 0% 100%,rgba(240,128,104,.22),transparent 60%),var(--surface2)}
+.inv{background:var(--surface)}
