@@ -405,6 +405,9 @@ function migrate(s) {
   s.look = Character.upgrade(s.look); // personaje por capas (v2)
   // Armario especial, semanas ganadas, cierre del lunes visto y cañas enviadas
   s.wardrobe = s.wardrobe || []; s.wins = s.wins || []; s.recapSeen = s.recapSeen || null; s.nudgesSent = s.nudgesSent || {}; s.feedSent = s.feedSent || {}; s.shields = s.shields || 0; s.shielded = s.shielded || []; s.coinLog = s.coinLog || []; s.duelsSettled = s.duelsSettled || {}; s.duelBase = s.duelBase || {}; s.vouchersDone = s.vouchersDone || {}; s.rivals = s.rivals || []; fairCampaigns(s); s.dailyItems = s.dailyItems || []; s.dailyDone = s.dailyDone || {}; s.passed = s.passed || {}; if (s.rivalsOnly === undefined) s.rivalsOnly = true; if (s.avatarUrl === undefined) s.avatarUrl = null; s.avatarReq = s.avatarReq || null; s.avatarRefunds = s.avatarRefunds || []; s.groupWins = s.groupWins || {};
+  // Regalo: un escudo de racha para todos (una sola vez). Y se dejan de filtrar rivales: todos compiten con todos
+  if (!s.gift1 && s.onboarded) { s.gift1 = today(); s.shields = (s.shields || 0) + 1; s.giftNew = true; }
+  if (s.rivals && s.rivals.length) s.rivals = [];
   if (s.photo === undefined) s.photo = null;
   s.v = 5;
   return s;
@@ -1205,7 +1208,7 @@ function maybeShowRecap() {
 
 /** Tabla ordenada: en la semana manda la XP de esta semana (quien no ha jugado esta semana va con 0). */
 /** Solo compites con tus rivales si has elegido alguno (y no estás viendo "Todos"). */
-const rivalsOn = () => S.rivals.length > 0 && S.rivalsOnly;
+const rivalsOn = () => false;   // Lo de elegir rivales casi no se usaba: ahora compites siempre con todos
 const isRival = id => !rivalsOn() || (cloud.user && id === cloud.user.id) || S.rivals.includes(id);
 function rankedPlayers(tab = ui.rankTab, all = false) {
   const monday = mondayKey();
@@ -1748,7 +1751,6 @@ function viewPlayer() {
     <section class="panel"><h3>Lleva puesto <span class="label">${items.length}</span></h3>
       ${items.length ? `<div class="mini-items">${items.map(i => `<span title="${i.name}"><img src="${itemImg(i.key)}" alt="${i.name}"></span>`).join('')}</div>` : '<p class="hint">Ahora mismo no lleva ningún objeto.</p>'}</section>
     ${when(!r.me, viewPlayerRoutines(r))}
-    ${when(!r.me, `<button class="btn wide ${S.rivals.includes(r.user_id) ? '' : 'dark'} rival-btn" data-act="toggleRival" data-id="${esc(r.user_id)}">${S.rivals.includes(r.user_id) ? '★ Es tu rival · quitar' : '☆ Añadir como rival'}</button>`)}
     ${when(!r.me && cloud.user, viewDuelForm(r))}
     ${r.me ? '<button class="btn wide" data-act="open" data-id="profile">Editar mi perfil</button>'
       : S.nudgesSent[r.user_id] === today() ? '<button class="btn wide" disabled>Ya le has dado caña hoy</button>'
@@ -1881,7 +1883,7 @@ function viewRanking() {
         <span class="who"><b>${esc(r.name)}${r.me ? ' <em>tú</em>' : ''}</b><small class="num">Nivel ${r.level} · racha ${r.streak} ${r.streak === 1 ? 'día' : 'días'}${tab === 'week' && !weekPartsOf(r).length ? ` · ${r.chests_week} ${r.chests_week === 1 ? 'cofre' : 'cofres'}` : ''}</small>${tab === 'week' && weekPartsOf(r).length ? `<small class="from num">${weekPartsOf(r).slice(0, 2).map(([k, v]) => `${esc(k)} <b>+${v}</b>`).join(' · ')}</small>` : ''}</span>
         <span class="score num">${value}<small>XP</small></span></button></li>`;
     })}</ol>${when(rows.length < 2, '<p class="hint">De momento estás tú solo. Dale a Invitar y pásale el enlace a quien quieras retar.</p>')}`;
-    return head + viewPlaza(rows) + `<p class="hint center">Toca a alguien para ver su perfil.</p><section class="panel">${body}</section>` + ui.rivalsPicker + viewFeed();
+    return head + viewPlaza(rows) + `<p class="hint center">Toca a alguien para ver su perfil.</p><section class="panel">${body}</section>` + viewFeed();
   }
   return head + `<section class="panel">${body}</section>`;
 }
@@ -1908,7 +1910,7 @@ function viewDaily() {
     <p class="hint q-hint">Elige: haz ${QUEST_NEED} cualesquiera y abres el cofre.</p>
     <ul class="quests">${quests.map(q => {
       const ok = questDone(q, date), t = questText(q);
-      if (q.kind === 'item') return `<li><button class="quest di ${ok ? 'done' : ''}" data-pk="q-${esc(q.key)}" ${edit ? '' : `data-act="dailyToggle" data-id="${q.id}"`}><span class="check">${GLYPH.check}</span><span class="txt"><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></span>${edit ? `<span class="di-x" data-act="dailyDelete" data-id="${q.id}" role="button" aria-label="Borrar">${ui.armed === q.id ? '¿Borrar?' : '✕'}</span>` : ''}</button></li>`;
+      if (q.kind === 'item') return `<li><button class="quest di ${ok ? 'done' : ''}" data-pk="q-${esc(q.key)}" ${edit ? '' : `data-act="dailyToggle" data-id="${q.id}"`}><span class="check">${GLYPH.check}</span><span class="txt"><b>${esc(t.title)}</b><small>${esc(t.sub)}</small>${itemDots(q.id, date)}</span>${edit ? `<span class="di-x" data-act="dailyDelete" data-id="${q.id}" role="button" aria-label="Borrar">${ui.armed === q.id ? '¿Borrar?' : '✕'}</span>` : ''}</button></li>`;
       const act = q.kind === 'habit' ? `data-act="toggleHabit" data-k="${q.key}"` : q.kind === 'train' && ui.logDay ? 'data-act="toggleTrainedToday"' : q.kind === 'advance' ? `data-act="open" data-id="${q.cid}"` : 'data-act="open" data-id="fisico"';
       return `<li><button class="quest ${ok ? 'done' : ''}" data-pk="q-${esc(q.key || q.cid || q.kind)}" ${act}><span class="check">${GLYPH.check}</span><span class="txt"><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></span>${q.kind === 'habit' || (q.kind === 'train' && ui.logDay) ? '' : `<span class="go">${GLYPH.chev}</span>`}</button></li>`;
     })}</ul>
@@ -1917,6 +1919,12 @@ function viewDaily() {
       <div class="txt">${chest ? `<b>Cofre abierto</b><small class="num">+${chest.coins} monedas · +${chest.xp} XP${chest.gold ? ' · ¡dorado!' : ''}</small>`
         : ready ? `<b>¡Cofre listo!</b><small>Has hecho ${QUEST_NEED}. Ábrelo.</small>` : `<b>Cofre del día</b><small>${done ? `Te ${QUEST_NEED - done === 1 ? 'falta 1' : 'faltan ' + (QUEST_NEED - done)}` : `Haz ${QUEST_NEED} misiones cualesquiera`} para abrirlo</small>`}</div>
       ${when(ready, '<button class="btn dark" data-act="openChest">Abrir</button>')}</div></section>`;
+}
+/** Los últimos 14 días de una cosa diaria, como puntitos: de un vistazo se ve la constancia. */
+function itemDots(id, date) {
+  const end = dayNum(date), n = [...Array(14)].map((_, i) => dayKey(end - 13 + i));
+  const done = n.filter(d => (S.dailyDone[d] || []).includes(id)).length;
+  return `<span class="di-dots" aria-label="${done} de los últimos 14 días">${n.map(d => `<i class="${(S.dailyDone[d] || []).includes(id) ? 'on' : ''}"></i>`).join('')}<em class="num">${done}/14</em></span>`;
 }
 function viewDailyForm() {
   const items = S.dailyItems;
@@ -1974,16 +1982,32 @@ const HOME_PANELS = {
   group: { name: 'Reto del grupo', view: () => viewGroupChallenge() },
   week: { name: 'Esta semana (apuntar días pasados)', view: () => viewWeek() },
   duels: { name: 'Duelos', view: () => viewDuels() },
-  vouchers: { name: 'Vales', view: () => viewMyVouchers(true) },
   rank: { name: 'Liga de la semana', view: () => viewRankTeaser() },
   feed: { name: 'Actividad de tus amigos', view: () => viewFeed(3) },
   inv: { name: 'Inventario', view: () => viewInventory() },
 };
-const HOME_DEFAULT = ['daily', 'camps', 'group', 'week', 'duels', 'vouchers', 'rank', 'feed', 'inv'];
+const HOME_DEFAULT = ['daily', 'camps', 'group', 'feed', 'week', 'duels', 'rank', 'inv'];
 const homePanels = () => { const saved = (S.homeOrder || []).filter(k => HOME_PANELS[k]); return [...saved, ...HOME_DEFAULT.filter(k => !saved.includes(k))]; };
+/** Reacciones que te han hecho los demás desde la última vez que miraste. */
+function reactsToMe() {
+  if (!cloud.user || !ui.feed) return [];
+  return ui.feed.filter(f => f.user_id === cloud.user.id).flatMap(f => (f.feed_reactions || []).filter(r => r.user_id !== cloud.user.id).map(r => ({ ...r, post: f.id })));
+}
+function viewReactCard() {
+  const all = reactsToMe(), fresh = all.length - (S.reactSeen || 0);
+  if (fresh <= 0) return '';
+  const names = [...new Set(all.slice(-fresh).map(r => ((ui.ranking || []).find(x => x.user_id === r.user_id) || {}).name).filter(Boolean))];
+  const who = names.length ? (names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1]) : 'Alguien';
+  const emojis = [...new Set(all.slice(-fresh).map(r => r.emoji))].join(' ');
+  return html`<section class="panel nofold react-card"><div class="rc-txt"><b>${emojis} ${esc(who)} ${names.length > 1 ? 'han' : 'ha'} reaccionado a lo tuyo</b><small>${fresh === 1 ? '1 reacción nueva' : fresh + ' reacciones nuevas'}. Devuélveles el ánimo en «Lo último».</small></div><button class="btn ghost sm" data-act="reactSeen">Visto</button></section>`;
+}
+function viewGiftCard() {
+  if (!S.giftNew) return '';
+  return html`<section class="panel nofold react-card"><div class="rc-txt"><b>🛡️ Te regalamos un escudo de racha</b><small>Si un día no haces nada, se gasta solo y tu racha sigue.</small></div><button class="btn ghost sm" data-act="giftSeen">Genial</button></section>`;
+}
 function viewHome() {
   const list = homePanels();
-  return viewInstallCard() + viewHero() + viewStarter() + viewPushCard() + list.map(k => HOME_PANELS[k].view()).join('')
+  return viewInstallCard() + viewHero() + viewGiftCard() + viewReactCard() + viewStarter() + viewPushCard() + list.map(k => HOME_PANELS[k].view()).join('')
     + (ui.sortHome ? html`<section class="panel nofold porder"><h3>Orden del inicio <span class="label">Toca las flechas</span></h3>
       <ol>${list.map((k, i) => `<li><span>${HOME_PANELS[k].name}</span><span class="pbtns"><button class="icon-b" data-act="homeMove" data-k="${k}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir">↑</button><button class="icon-b" data-act="homeMove" data-k="${k}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="Bajar">↓</button></span></li>`).join('')}</ol>
       <div class="edit-row">${when(S.homeOrder, '<button class="btn ghost sm" data-act="homeReset">Orden de siempre</button>')}<button class="btn primary sm" data-act="sortHome">Listo</button></div></section>`
@@ -2035,7 +2059,7 @@ function starterSteps() {
   if (cloud.user) steps.push({ k: 'push', t: 'Activa los avisos', sub: 'Para que no se te escape la racha', ok: !!avisos.endpoint, act: 'data-act="open" data-id="profile"' });
   return steps;
 }
-const starterVisible = () => S.onboarded && !S.starterDone && activeDays().size < 15;
+const starterVisible = () => S.onboarded && !S.starterDone && activeDays().size < 6;
 function viewStarter() {
   if (!starterVisible()) return '';
   const steps = starterSteps(), n = steps.filter(x => x.ok).length, all = n === steps.length;
@@ -2326,7 +2350,10 @@ function viewRoutine(r) {
 function viewRoutines() {
   const lastOf = r => { const se = [...S.sessions].reverse().find(x => x.routine === r.id); return se ? shortDate(se.d) : null; };
   const rows = S.routines.map(r => html`<li><button class="rt-row" data-act="openRoutine" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b><small>${r.clase ? `Clase · ~${claseDefault(r)} min` : `${r.exercises.length} ${r.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`}${lastOf(r) ? ' · última vez ' + lastOf(r) : ''}</small></span><span class="go">${GLYPH.chev}</span></button></li>`).join('');
-  return html`<section class="panel"><h3>Rutinas <span class="label">+${XP.record} XP por récord</span></h3>
+  const CLASS_WORDS = /baile|bailar|danza|heels|jazz|salsa|bachata|zumba|ballet|hip ?hop|contempor|yoga|pilates|spinning|boxeo|kick|muay|clase|crossfit|aquagym|nataci/i;
+  const cand = S.routines.find(r => !r.clase && !r.other && CLASS_WORDS.test(r.name) && !(S.claseNo || []).includes(r.id));
+  const hint = cand ? `<div class="clase-hint"><span>¿<b>${esc(cand.name)}</b> es una clase? Conviértela y al apuntarla solo pondrás el tiempo, sin ejercicios.</span><span class="edit-row"><button class="btn dark sm" data-act="toClase" data-id="${cand.id}">Convertir</button><button class="btn ghost sm" data-act="claseNo" data-id="${cand.id}">No</button></span></div>` : '';
+  return html`<section class="panel"><h3>Rutinas <span class="label">+${XP.record} XP por récord</span></h3>${hint}
     ${S.routines.length ? `<ul class="rt-list">${rows}</ul>` : '<p class="hint">No tienes rutinas todavía.</p>'}
     <button class="btn wide" data-act="openRoutineTpl">+ Añadir rutina</button>
     ${when(cloud.user, `<button class="link-btn" data-act="toggleShareRoutines">${S.shareRoutines === false ? 'Tus rutinas son privadas · compartirlas con tus amigos' : 'Tus amigos pueden ver y copiar tus rutinas · hacerlas privadas'}</button>`)}</section>`;
@@ -2641,12 +2668,11 @@ function viewBoss(c) {
 function viewShop() {
   const have = coins(), recent = S.purchases.slice(-6).reverse();
   return html`<section class="c-hero shop-hero"><span class="pill">${GLYPH.bag}Tienda</span>
-    <h2>Tus recompensas</h2><p>Canjea monedas por planes con tus amigos y cosas para tu personaje.</p>
+    <h2>Tus recompensas</h2><p>Escudos para tu racha y cosas para tu personaje.</p>
     <div class="row"><span class="big num coins-big"><img src="${IMG.coin}" alt=""><span data-count="shop">${have}</span></span></div></section>
     <section class="shield-card ${S.shields ? 'has' : ''}"><div class="shield-ico">🛡️<b class="num">${S.shields}</b></div>
       <div class="txt"><b>Escudo de racha</b><small>Si un día no haces nada, se gasta solo y tu racha sigue. Puedes tener ${SHIELD_MAX}.</small>${coinBadge(SHIELD_COST)}</div>
       ${S.shields >= SHIELD_MAX ? '<span class="owned">Al máximo</span>' : have >= SHIELD_COST ? `<button class="btn ${ui.armed === 'buy:shield' ? 'primary' : 'dark'}" data-act="buyShield">${ui.armed === 'buy:shield' ? '¿Comprar?' : 'Comprar'}</button>` : `<span class="need num">Te faltan ${SHIELD_COST - have}</span>`}</section>
-    ${viewInviteShop(have)}${viewMyVouchers(false)}
     <section class="panel"><h3>Armario especial <span class="label">para tu personaje</span></h3>
       <ul class="wardrobe">${Object.entries(Character.PREMIUM).map(([key, def]) => {
         const [field, value] = key.split(':'), st = unlockState(key), armed = ui.armed === 'ward:' + key;
@@ -3049,6 +3075,8 @@ const actions = {
     update(s => { s.starterDone = today(); s.shields = (s.shields || 0) + STARTER_PRIZE.shields; s.coinLog.push({ id: uid(), d: today(), amount: STARTER_PRIZE.coins, note: 'Primeros pasos' }); }, { reward: false });
     toast(`+${STARTER_PRIZE.coins} monedas y un escudo. ¡Ya estás dentro!`);
   },
+  reactSeen: () => update(s => { s.reactSeen = reactsToMe().length; }, { reward: false }),
+  giftSeen: () => update(s => { delete s.giftNew; }, { reward: false }),
   scrollDaily: () => { const e = document.querySelector('section.daily'); if (e) e.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   pushCardHide: () => { try { localStorage.setItem('mc-pushcard', today()); } catch (e) { /* sin almacenamiento */ } render(); },
   groupClaim: () => { const g = groupChallenge(); if (!g || !g.done || g.claimed) return; update(s => { s.groupWins[g.mon] = { ...GROUP_PRIZE }; }); toast(`+${GROUP_PRIZE.coins} monedas para ti. ¡Bien, equipo!`); },
@@ -3308,6 +3336,8 @@ const actions = {
     toast(`${t.emoji} Rutina «${t.name}» añadida`);
   },
   openStart: () => { ui.startPick = true; render(); },
+  toClase: el => update(s => { const r = s.routines.find(x => x.id === el.dataset.id); if (r && !r.clase) r.clase = { act: r.name, int: guessIntensity(r.name), plan: [['Calentamiento', 10], ['Clase', 40], ['Estiramientos', 10]] }; }, { reward: false }),
+  claseNo: el => update(s => { s.claseNo = [...(s.claseNo || []), el.dataset.id]; }, { reward: false }),
   claseAdd: el => update(s => { const r = s.routines.find(x => x.id === el.dataset.id); if (r && r.clase) r.clase.plan.push(['Nuevo bloque', 10]); }, { reward: false }),
   claseDel: el => update(s => { const r = s.routines.find(x => x.id === el.dataset.id); if (r && r.clase && r.clase.plan.length > 1) r.clase.plan.splice(+el.dataset.k, 1); }, { reward: false }),
   openLog: el => {
