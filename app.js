@@ -1352,6 +1352,14 @@ function viewAxis(state, look = S.look) {
 }
 const heroStyle = () => { const bg = colorHex(S.color), ink = inkFor(bg); return `style="--hero-bg:${bg};--hero-ink:${ink}" data-ink="${ink === '#111111' ? 'dark' : 'light'}"`; };
 const coinBadge = (n, count) => `<span class="coins num"><img src="${IMG.coin}" alt=""><span ${count ? `data-count="${count}"` : ''}>${n}</span></span>`;
+// Tono de la app: cada uno elige el suyo (fondo, tarjetas y color de los botones)
+const TONES = [['espresso', 'Espresso', '#2A2017', '#FCE58E'], ['carbon', 'Carbón', '#1D1F22', '#C8E86C'], ['bosque', 'Bosque', '#1A261E', '#E9D38A'], ['noche', 'Noche', '#1A2033', '#C9BEFF'], ['vino', 'Vino', '#2A1A1E', '#F2B8A0'], ['crema', 'Crema', '#FFFFFF', '#21180F']];
+const TONE_BG = { espresso: '#15100B', carbon: '#111214', bosque: '#0F1712', noche: '#0E1220', vino: '#160D10', crema: '#F4ECDF' };
+const tone = () => (TONE_BG[S.tone] ? S.tone : 'espresso');
+function applyTone() {
+  const t = tone(), root = document.documentElement;
+  if (root.dataset.tone !== t) { root.dataset.tone = t; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', TONE_BG[t])); try { localStorage.setItem('modo-campana-tono', t); } catch {} }
+}
 const PLAYER_COLORS = ['#D9BC8C', '#E9B872', '#AEB9CF', '#FCE58E', '#E2A58F', '#F08068', '#A9C9B8', '#3A2D20'];
 /** Muestras de color más un selector libre para cualquier color. */
 const viewColorPicker = (current, act, field = '') => {
@@ -1599,7 +1607,8 @@ function viewProfile() {
       ${when(S.photo, '<button class="btn on-color" data-act="removePhoto">Quitar foto</button>')}</div></section>
     <section class="panel"><h3>Tú</h3>
       <form class="inrow" data-form="saveProfile"><input name="n" maxlength="24" required value="${esc(S.name)}" aria-label="Tu nombre"><button class="btn">Guardar nombre</button></form>
-      <div class="fld"><span>Tu color: pinta tu tarjeta y tu sitio en el ranking</span>${viewColorPicker(S.color, 'setProfileColor')}</div></section>
+      <div class="fld"><span>Tu color: pinta tu tarjeta y tu sitio en el ranking</span>${viewColorPicker(S.color, 'setProfileColor')}</div>
+      <div class="fld"><span>Tono de la app: solo cambia cómo la ves tú</span><div class="tones" role="radiogroup" aria-label="Tono de la app">${TONES.map(([k, n, a, b]) => `<button data-act="setTone" data-k="${k}" role="radio" aria-checked="${tone() === k}" style="--a:${a};--b:${b}"><i></i>${n}</button>`).join('')}</div></div></section>
     <section class="panel"><h3>Tu personaje <button class="btn ghost" data-act="randomLook">Aleatorio</button></h3>
       <div class="look-row"><span class="label">Eres</span><div class="chips">${Object.entries({ chica: 'Chica', chico: 'Chico', neutro: 'Prefiero no decir' }).map(([k, t]) => `<button type="button" class="chip-btn" data-act="setLook" data-f="gen" data-v="${k}" aria-pressed="${(Character.upgrade(S.look).gen || '') === k}">${t}</button>`).join('')}</div></div>
       <div class="look-tabs" role="tablist">${Object.entries(LOOK_TABS).map(([k, t]) => `<button role="tab" data-act="lookTab" data-k="${k}" aria-selected="${ui.lookTab === k}">${t}</button>`).join('')}</div>
@@ -1734,7 +1743,7 @@ function viewPlaza(rows) {
   };
   const hidden = others.length - placed.length;
   // Con WebGL va la plaza 3D (se monta después de pintar); si no, la de siempre
-  if (canP3()) { ui.p3rows = rows.slice(0, 16).map(r => p3Row(r, `${score(r)} XP`)); return '<section class="plaza p3" data-p3 aria-label="Plaza del ranking"></section>'; }
+  if (canP3()) { ui.p3rows = rows.slice(0, 16).map(r => p3Row(r, `${score(r)} XP`)); return `<section class="plaza p3" data-p3 aria-label="Plaza del ranking">${p3 ? '' : '<div class="p3-wait"><img src="assets/cofre.png" alt=""><span>Montando la plaza…</span></div>'}</section>`; }
   return html`<section class="plaza plaza3d">
     ${podium.map((r, i) => `<span class="podium p${i + 1}" style="left:${blocks[i].x}%;height:${blocks[i].h}%"><b>${i + 1}</b><small class="num">${score(r)} XP</small></span>`)}
     ${podium.map((r, i) => person(r, blocks[i].x, blocks[i].h, 1, i === 0 ? 'first on-podium' : 'on-podium'))}
@@ -2897,6 +2906,7 @@ const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-redu
 function enhance() {
   const app = document.getElementById('app');
   document.documentElement.style.setProperty('--accent', colorHex(S.color));
+  applyTone();
   // Paneles plegables: el título abre y cierra, y se recuerda cómo lo dejaste
   app.querySelectorAll('section.panel').forEach(p => {
     const h = p.firstElementChild;
@@ -3032,6 +3042,7 @@ const actions = {
     ui.onboardCamps[k] = on; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on);
   },
   setProfileColor: el => update(s => { s.color = colorHex(el.dataset.k); }, { reward: false }),
+  setTone: el => update(s => { s.tone = el.dataset.k; }, { reward: false }),
   setLook: el => update(s => {
     const v = el.dataset.v;
     s.look = Object.assign({}, Character.upgrade(s.look), { [el.dataset.f]: v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : v });
@@ -3823,8 +3834,11 @@ document.addEventListener('keydown', ev => {
 });
 
 render();
+document.body.classList.add('ready');
 useShields();
 initCloud();
+// La plaza 3D se descarga en segundo plano para que el ranking abra al momento
+setTimeout(() => { if (canP3()) (window.requestIdleCallback || setTimeout)(() => { p3Load = p3Load || import('./plaza3d.js').then(m => { p3 = p3 || m.mountPlaza(p3Host, { reduceMotion: reduceMotion() }); }).catch(() => { p3Load = null; }); }); }, 2500);
 })();
 
 if ('serviceWorker' in navigator) {
