@@ -1490,3 +1490,8 @@ body::before{background:radial-gradient(60% 50% at 25% 10%,var(--glow2),transpar
 .inv-card{background:var(--surface2);border:0;border-radius:18px}
 .inv-card .inv-top{color:var(--ink)}
 .inv-ico{background:var(--surface);border-radius:14px}
+/* Jefe final en el camino de niveles: la criatura pintada, saliendo del círculo */
+.node.is-boss,.node.is-boss>span{overflow:visible}
+.node-boss{width:72px;max-width:none;height:auto;image-rendering:auto;margin:-16px -10px -4px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
+.node-boss.pix{width:46px;margin-top:0;image-rendering:pixelated}
+.node-wrap:has(.is-boss) .node-name.right{margin-left:14px}.node-wrap:has(.is-boss) .node-name.left{margin-right:14px}

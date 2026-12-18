@@ -2696,7 +2696,7 @@ function viewMap(c) {
   const nodes = c.levels.map((l, i) => {
     const p = levelProgress(l), done = l.missions.length && p >= 1, state = done ? 'done' : i === current ? 'current' : i < current ? 'done' : 'upcoming';
     const isBoss = b && b.level === l, side = X[i % 4] > 50 ? 'left' : 'right';
-    const face = isBoss && !done ? `<img class="node-boss ${b.hp === 0 ? 'weak' : ''}" src="${IMG.boss}" alt="">` : done ? GLYPH.star : i + 1;
+    const face = isBoss && !done ? `<img class="node-boss ${b.hp === 0 ? 'weak' : ''}" src="${bossArt(c).img}" alt="${esc(bossArt(c).name)}" onerror="this.onerror=null;this.src='${IMG.boss}';this.classList.add('pix')">` : done ? GLYPH.star : i + 1;
     const ring = state === 'current' && l.missions.length ? `<svg class="node-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${Math.round(p * 100)} 100"/></svg>` : '';
     return html`<div class="node-wrap" style="left:${X[i % 4]}%;top:${i * ROW + ROW / 2}px">
       <button class="node ${state} ${i === sel ? 'sel' : ''} ${isBoss ? 'is-boss' : ''}" data-act="pickLevel" data-k="${i}" aria-pressed="${i === sel}" aria-label="Nivel ${i + 1}: ${esc(l.name)}" ${state === 'current' ? `style="--node:${colorVar(c)}"` : ''}>${ring}<span>${face}</span></button>
