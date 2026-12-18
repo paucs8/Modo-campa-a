@@ -573,14 +573,18 @@ function logActivity(s, cid, delta) {
 /** Las misiones de un día: 6 opciones (siempre las mismas para esa fecha) y con hacer 3 cualesquiera se abre el cofre.
  *  Las campañas en espera no salen, para que un día sin clase de prácticas no te deje sin cofre. */
 const QUEST_NEED = 3, QUEST_OPTIONS = 6;
+const normTxt = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const HABIT_WORDS = { agua: /agua|hidrat/, dormir: /dormir|duerm|sueno|acostar/, estirar: /estir|movilidad|yoga/, caminar: /camin|andar|paseo|pasos/, comida: /comida sana|comer sano|cocinar|verdura|ensalada/, pantalla: /movil|pantalla|redes/ };
 function dailyQuests(date = today()) {
   const seed = hash(date), quests = S.dailyItems.map(i => ({ key: 'di:' + i.id, kind: 'item', id: i.id }));
   const body = S.campaigns.find(c => c.tracker === 'body');
   if (body) quests.push({ key: 'train', kind: 'train' });
   const open = seededShuffle(S.campaigns.filter(c => c.tracker !== 'body' && !c.paused && campaignProgress(c) < 1), seed);
   open.slice(0, 2).forEach(c => quests.push({ key: 'adv:' + c.id, kind: 'advance', cid: c.id }));
-  const pool = HABITS.map(h => ({ key: h.key, kind: 'habit', label: h.label }));
-  if (body && S.weight.goal != null) pool.unshift({ key: 'weigh', kind: 'weigh' });
+  // Un hábito genérico no sale si ya tienes uno tuyo parecido (nunca dos veces «beber agua»)
+  const mine = S.dailyItems.map(i => normTxt(i.name)).join(' | ');
+  const pool = HABITS.filter(h => !HABIT_WORDS[h.key] || !HABIT_WORDS[h.key].test(mine)).map(h => ({ key: h.key, kind: 'habit', label: h.label }));
+  if (body && S.weight.goal != null && !/\bpes(ar|o)/.test(mine)) pool.unshift({ key: 'weigh', kind: 'weigh' });
   let n = seed;
   // Tus cosas de cada día van primero; los hábitos genéricos solo rellenan hasta 6
   while (quests.length < QUEST_OPTIONS && pool.length) { quests.push(pool.splice(n % pool.length, 1)[0]); n = Math.floor(n / 7) + 3; }

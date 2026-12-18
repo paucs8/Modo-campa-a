@@ -1227,7 +1227,7 @@ details.wlog li .del{font-size:12px}
 .push-card .btn.ghost{margin-top:6px}
 
 .di-dots{display:flex;align-items:center;gap:3px;margin-top:5px}
-.di-dots i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.12)}
+.di-dots i{width:7px;height:7px;border-radius:50%;background:rgba(128,128,128,.28)}
 .di-dots i.on{background:#2FB67C}
 .di-dots em{font-style:normal;font-size:11px;color:var(--muted);margin-left:5px}
 .clase-hint{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:var(--bg);margin:6px 0 10px;font-size:13.5px;line-height:1.4}
