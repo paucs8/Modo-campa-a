@@ -36,6 +36,45 @@ const madrid = () => {
   return { day: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')) % 24 };
 };
 
+// ---- Jefe de la semana (el mismo cálculo que hace la app) ----
+// Avisa una vez por semana cuando le queda poca vida y otra cuando lo tumbáis, para que entréis a rematarlo o a por el botín.
+const hash = (str: string) => [...str].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const addDays = (d: string, n: number) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const mondayOf = (d: string) => addDays(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
+type Prof = { user_id: string; week?: string; week_xp?: number; chests_week?: number; look?: { wk?: { w: string; trains: number; active: number } } };
+const BOSSES = [
+  { per: 2, boss: 'El Sofá', val: (r: Prof, mon: string) => (r.look?.wk?.w === mon ? r.look.wk.trains || 0 : 0) },
+  { per: 4, boss: 'La Pereza', val: (r: Prof, mon: string) => (r.look?.wk?.w === mon ? r.look.wk.active || 0 : 0) },
+  { per: 3, boss: 'El Dragón Avaro', val: (r: Prof, mon: string) => (r.week === mon ? r.chests_week || 0 : 0) },
+  { per: 120, boss: 'La Sombra del Lunes', val: (r: Prof, mon: string) => (r.week === mon ? r.week_xp || 0 : 0) },
+];
+async function bossAlert(day: string) {
+  const mon = mondayOf(day), prev = addDays(mon, -7);
+  const { data: rows } = await admin.from('profiles').select('user_id,week,week_xp,chests_week,look');
+  const all = (rows || []) as Prof[];
+  if (all.length < 2) return 0;
+  const n = Math.max(2, all.filter(r => r.week === mon || r.week === prev).length);
+  const kind = BOSSES[hash(mon) % BOSSES.length], target = kind.per * n;
+  const total = all.reduce((a, r) => a + kind.val(r, mon), 0), hp = target - total;
+  const stage = hp <= 0 ? 'ko' : hp <= target * 0.35 && total > 0 ? 'low' : '';
+  if (!stage) return 0;
+  const tag = `boss-${stage}:${mon}`;
+  const { data: subs } = await admin.from('push_subs').select('*').contains('kinds', ['reminder']);
+  const { data: done } = await admin.from('push_log').select('to_id').eq('kind', tag);
+  const already = new Set((done || []).map((d: { to_id: string }) => d.to_id));
+  const users = [...new Set(((subs || []) as Sub[]).map(s => s.user_id))].filter(u => !already.has(u));
+  const left = 7 - Math.round((Date.parse(day) - Date.parse(mon)) / 864e5);
+  const msg = stage === 'ko'
+    ? { title: `⚔️ ¡Habéis tumbado a ${kind.boss}!`, body: 'Entra a recoger el botín: monedas y XP para cada uno.' }
+    : { title: `👹 A ${kind.boss} le queda poca vida`, body: left > 1 ? `Entre todos casi lo tenéis. Quedan ${left} días para rematarlo.` : 'Hoy es el último día para rematarlo entre todos.' };
+  let sent = 0;
+  for (const u of users) {
+    sent += await sendTo(((subs || []) as Sub[]).filter(s => s.user_id === u), { ...msg, url: './', tag: 'boss' });
+    await admin.from('push_log').insert({ from_id: u, to_id: u, kind: tag });
+  }
+  return sent;
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const body = await req.json().catch(() => ({}));
@@ -77,6 +116,7 @@ Deno.serve(async req => {
       if (!due.length) continue;
       sent += await sendTo([s], { title: due.length === 1 ? `⏰ ${due[0].n}` : `⏰ Te toca: ${due.map(i => i.n).join(', ')}`, body: 'Aún no lo has marcado hoy. Toca para apuntarlo.', url: './', tag: 'daily-' + hour });
     }
+    if (hour >= 10 && hour <= 22) sent += await bossAlert(day);
     return json({ ok: true, hour, sent });
   }
 
