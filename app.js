@@ -2702,7 +2702,7 @@ function viewCampaign(c) {
     ${bar(p)}${when(ui.editing, `<div class="swatches camp-col" role="radiogroup" aria-label="Color de la campaña"><span class="label">Color</span>${COLORS.map(k => `<button data-act="campColor" data-k="${k}" aria-pressed="${k === c.color}" aria-label="Color ${k}" style="background:var(--${k})"></button>`).join('')}</div>`)}
     ${when(c.tracker !== 'body' && (ui.editing || c.paused), `<div class="pause-row ${c.paused ? 'on' : ''}"><span>${c.paused ? '⏸ <b>En espera.</b> No te salen misiones suyas cada día y no cuenta en tu contra.' : '¿Ahora no puedes avanzar aquí (esperando clases, fechas…)?'}</span><button class="btn ${c.paused ? 'dark' : 'ghost'} sm" data-act="campPause">${c.paused ? 'Reanudar' : 'Poner en espera'}</button></div>`)}</section>
     ${when(ui.editing, viewPanelOrder(c))}
-    ${campaignPanels(c).map(k => PANELS[k].view(c)).join('')}
+    ${c.tracker === 'body' && !ui.editing ? viewFisicoTabs(c) : campaignPanels(c).map(k => PANELS[k].view(c)).join('')}
     ${viewCampaignInfo(c)}`;
 }
 // Paneles de cada campaña: cada uno puede cambiar el orden en «Editar»
@@ -2710,17 +2710,25 @@ const PANELS = {
   train: { name: 'Entrenar y apuntar', body: true, view: () => viewTrainQuick() },
   check: { name: 'Check de hoy', view: c => viewDayCheck(c), has: c => !!dayCheckOf(c) },
   map: { name: 'Niveles y misiones', view: c => viewMap(c) },
+  plan: { name: 'Tu semana (plan)', body: true, view: () => viewPlan() },
   routines: { name: 'Rutinas', body: true, view: () => viewRoutines() },
   boss: { name: 'Jefe final', view: c => viewBoss(c), has: c => !!boss(c) },
   weight: { name: 'Peso', body: true, view: () => viewWeight() },
   history: { name: 'Tus entrenos', body: true, view: () => viewTraining() },
 };
-const PANEL_DEFAULT = ['train', 'check', 'map', 'routines', 'boss', 'weight', 'history'];
+const PANEL_DEFAULT = ['train', 'check', 'plan', 'map', 'routines', 'boss', 'weight', 'history'];
+// En Físico los paneles van en tres pestañas para que no sea un lío
+const FTABS = [['entrenar', 'Entrenar', ['train', 'plan', 'routines']], ['progreso', 'Progreso', ['weight', 'history']], ['misiones', 'Misiones', ['check', 'map', 'boss']]];
 /** Orden de paneles de una campaña: el que guardó, más los nuevos que no conocía, sin los que no aplican. */
 function campaignPanels(c) {
   const fits = k => PANELS[k] && (!PANELS[k].body || c.tracker === 'body') && (!PANELS[k].has || PANELS[k].has(c));
   const saved = (c.panels || []).filter(k => PANELS[k]);
   return [...saved, ...PANEL_DEFAULT.filter(k => !saved.includes(k))].filter(fits);
+}
+function viewFisicoTabs(c) {
+  const tab = FTABS.find(t => t[0] === ui.ftab) || FTABS[0];
+  return html`<div class="seg-tabs ftabs" role="tablist">${FTABS.map(([k, n]) => `<button role="tab" data-act="ftab" data-k="${k}" aria-selected="${tab[0] === k}">${n}</button>`).join('')}</div>
+    ${campaignPanels(c).filter(k => tab[2].includes(k)).map(k => PANELS[k].view(c)).join('')}`;
 }
 function viewPanelOrder(c) {
   const list = campaignPanels(c);
@@ -2737,6 +2745,7 @@ function viewCampaignInfo(c) {
     boss(c) && ['👾 El jefe final', 'Cada misión que completas de los niveles anteriores le quita vida. Cuando llega a 0, te toca rematarlo en el último nivel.'],
     body && ['🏋️ Entrenar ahora o apuntar', '«Entrenar ahora» te guía serie a serie con descansos. «Ya lo he hecho» es para lo que ya hiciste: una rutina, una clase de boxeo, 40 min de baile, un partido…'],
     body && ['⚡ XP de los entrenos', `Va por minutos e intensidad (1 h de comba da mucho más que 20 min caminando) y cada récord suma +${XP.record}. Puedes entrenar varias veces al día: a partir de 60 XP en un día, lo demás cuenta la mitad.`],
+    body && ['🗓️ Tu semana', 'En «Tu semana» eliges qué rutina toca cada día. Arriba verás qué te toca hoy y cuántos entrenos del plan llevas. Cuenta cualquier entreno de ese día, aunque cambies de rutina.'],
     body && ['📋 Rutinas', 'Toca una rutina para ver qué toca hoy, empezarla o editarla. Las clases (como boxeo) solo piden el tiempo. Con «Entreno libre» puedes ir añadiendo ejercicios sin rutina.'],
     body && ['⚖️ Peso', 'El primer peso que apuntes queda como inicial. Pésate siempre en las mismas condiciones, por ejemplo al levantarte.'],
     c.tracker !== 'body' && ['⏸ En espera', 'Si ahora no puedes avanzar (esperando clases, una fecha…), ponla en espera desde «Editar». No te saldrán misiones diarias de ella y tu racha no lo nota.'],
@@ -2746,13 +2755,53 @@ function viewCampaignInfo(c) {
   return html`<details class="panel c-info"><summary>ℹ️ Cómo funciona</summary><dl>${items.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></details>`;
 }
 /** Lo primero que se ve en Físico: entrenar ya, o apuntar algo hecho con un toque. */
+// ---------- Plan semanal: qué rutina toca cada día y cómo lo vas cumpliendo ----------
+const WD = ['L', 'M', 'X', 'J', 'V', 'S', 'D'], WD_LONG = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const wdOf = d => (new Date(d + 'T12:00').getDay() + 6) % 7;     // 0 = lunes
+const planFor = d => { const id = (S.plan || {})[wdOf(d)]; return id ? (id === 'libre' ? { id: 'libre', name: 'Lo que quieras' } : S.routines.find(r => r.id === id) || null) : null; };
+const hasPlan = () => Object.values(S.plan || {}).some(Boolean);
+/** ¿Se cumplió el plan ese día? */
+function planDone(d) {
+  const p = planFor(d); if (!p) return null;
+  // Se cuenta cualquier entreno de ese día: si cambias la rutina por otra, el plan sigue cumplido
+  return S.train.includes(d) || S.sessions.some(x => x.d === d);
+}
+function planWeek() {
+  const mon = dayNum(mondayKey()), t = today();
+  return WD.map((w, i) => { const d = dayKey(mon + i), p = planFor(d), done = planDone(d);
+    return { i, d, w, p, done, past: d < t, isToday: d === t }; });
+}
+function viewPlanStrip() {
+  const wk = planWeek(), planned = wk.filter(x => x.p), hit = planned.filter(x => x.done).length;
+  return html`<div class="plan-strip">${wk.map(x => `<span class="ps ${x.isToday ? 'ps-today' : ''} ${x.p ? (x.done ? 'ps-done' : x.past ? 'ps-miss' : 'ps-todo') : 'ps-rest'}" title="${WD_LONG[x.i]}: ${x.p ? esc(x.p.name) : 'descanso'}"><b>${x.w}</b><i>${x.p ? (x.done ? '✓' : x.past ? '✕' : '•') : '–'}</i></span>`).join('')}</div>
+    <p class="hint plan-sum">Esta semana: <b>${hit} de ${planned.length}</b> entrenos del plan${hit >= planned.length && planned.length ? ' 🔥 ¡semana cumplida!' : ''}.</p>`;
+}
+function viewPlan() {
+  if (!ui.planEdit) {
+    if (!hasPlan()) return html`<section class="panel nofold plan-empty"><h3>Tu semana</h3><p class="hint">Márcate qué rutina toca cada día y la app te dirá cada mañana qué te toca y cómo vas.</p><button class="btn primary wide" data-act="planEdit">Montar mi plan semanal</button></section>`;
+    const wk = planWeek();
+    return html`<section class="panel nofold"><h3>Tu semana <button class="btn ghost sm" data-act="planEdit">Cambiar</button></h3>
+      <ul class="plan-list">${wk.map(x => `<li class="${x.isToday ? 'pl-today' : ''}"><span class="pl-d">${WD_LONG[x.i]}</span><span class="pl-r">${x.p ? esc(x.p.name) : '<em>Descanso</em>'}</span><span class="pl-s">${x.p ? (x.done ? '✓' : x.past ? '✕' : '') : ''}</span></li>`).join('')}</ul></section>`;
+  }
+  const opts = [['', 'Descanso'], ['libre', 'Lo que quieras'], ...S.routines.filter(r => !r.other).map(r => [r.id, r.name])];
+  return html`<section class="panel nofold plan-edit"><h3>Tu semana <button class="btn primary sm" data-act="planEdit">Listo</button></h3>
+    <p class="hint">Elige qué toca cada día. «Lo que quieras» cuenta con cualquier entreno.</p>
+    ${WD_LONG.map((w, i) => `<div class="pe-row"><span class="pl-d">${w}</span><div class="chips">${opts.map(([id, n]) => `<button class="chip-btn" data-act="planSet" data-d="${i}" data-k="${id}" aria-pressed="${((S.plan || {})[i] || '') === id}">${esc(n)}</button>`).join('')}</div></div>`).join('')}
+    ${when(hasPlan(), '<button class="btn ghost sm" data-act="planClear">Borrar el plan</button>')}</section>`;
+}
 function viewTrainQuick() {
   const date = logDate(), done = S.train.includes(date), dayName = dayWord(ui.logDay || 0);
   const todays = S.sessions.filter(se => se.d === date);
   const lastUse = r => { const se = [...S.sessions].reverse().find(x => x.routine === r.id); return se ? se.d : ''; };
   const rts = S.routines.filter(r => !r.other).sort((a, b) => (lastUse(b) > lastUse(a) ? 1 : lastUse(b) < lastUse(a) ? -1 : 0));
   const status = todays.length ? `${dayName[0].toUpperCase() + dayName.slice(1)}: ${todays.map(se => esc(se.rname || 'Entreno')).join(', ')} ✓` : done ? `${dayName[0].toUpperCase() + dayName.slice(1)} ya cuenta como entrenado ✓` : `${dayName[0].toUpperCase() + dayName.slice(1)} aún no has entrenado`;
-  return html`<section class="panel nofold tq"><p class="tq-status ${done ? 'ok' : ''}">${status}</p>
+  const p = hasPlan() ? planFor(date) : null, pDone = p && planDone(date);
+  const planTop = !hasPlan() ? '' : p && !pDone ? html`<div class="tq-plan"><span class="label">${ui.logDay ? 'Ese día tocaba' : 'Hoy toca'}</span><b>${esc(p.name)}</b>
+      ${p.id === 'libre' ? '' : `<div class="edit-row">${p.clase ? '' : `<button class="btn primary sm" data-act="startSession" data-id="${p.id}">${GLYPH.play} Empezar</button>`}<button class="btn dark sm" data-act="openLog" data-id="${p.id}">✏️ Ya la he hecho</button></div>`}</div>`
+    : `<div class="tq-plan ${p ? 'ok' : 'rest'}"><span class="label">${ui.logDay ? 'Ese día' : 'Hoy'}</span><b>${p ? `${esc(p.name)} ✓ hecho` : 'Toca descanso 😌'}</b></div>`;
+  if (p && !pDone && p.id !== 'libre') return html`<section class="panel nofold tq"><p class="tq-status">${status}</p>${planTop}${viewPlanStrip()}
+    <div class="tq-other"><span>¿Otra cosa?</span><button class="btn ghost sm" data-act="openStart">${GLYPH.play} Entrenar otra</button><button class="btn ghost sm" data-act="openLog">✏️ Apuntar otra</button></div></section>`;
+  return html`<section class="panel nofold tq"><p class="tq-status ${done ? 'ok' : ''}">${status}</p>${planTop}${when(hasPlan(), viewPlanStrip())}
     <div class="tq-btns"><button class="btn primary" data-act="openStart">${GLYPH.play}<span><b>Entrenar ahora</b><small>Te guía serie a serie</small></span></button>
       <button class="btn dark" data-act="openLog">✏️<span><b>Ya lo he hecho</b><small>Apunta una rutina o actividad</small></span></button></div>
     ${when(rts.length, `<span class="label">Apuntar rápido</span><div class="tq-chips">${rts.map(r => `<button class="chip-btn" data-act="openLog" data-id="${r.id}">${r.clase ? '🥊 ' : ''}${esc(r.name)}</button>`).join('')}</div>`)}</section>`;
@@ -3097,6 +3146,10 @@ const actions = {
   }, { reward: false }),
   panelReset: () => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) delete c.panels; }, { reward: false }),
   campPause: () => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) c.paused = !c.paused; }, { reward: false }),
+  planEdit: () => { ui.planEdit = !ui.planEdit; render(); },
+  planSet: el => update(s => { s.plan = s.plan || {}; const k = el.dataset.k; if (k) s.plan[el.dataset.d] = k; else delete s.plan[el.dataset.d]; }, { reward: false }),
+  planClear: () => update(s => { s.plan = {}; }, { reward: false }),
+  ftab: el => { ui.ftab = el.dataset.k; render(); scrollTop0(); },
   campColor: el => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) c.color = el.dataset.k; }, { reward: false }),
   wPace: el => update(s => { s.weight.pace = +el.dataset.k || null; }, { reward: false }),
   wGoalEdit: () => { ui.wGoalEdit = !ui.wGoalEdit; render(); },
