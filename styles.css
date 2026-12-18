@@ -1219,3 +1219,9 @@ details.wlog li .del{font-size:12px}
 .g-p .ava{width:26px;height:26px}
 .group.done{box-shadow:inset 0 0 0 2px var(--lime)}
 .group .btn.primary{width:100%;margin-top:10px}
+
+.qmark .chips{margin:4px 0 10px;flex-wrap:wrap}
+.qmark .btn.wide{margin:8px 0}
+.starter-card{box-shadow:inset 0 0 0 2px var(--lime)}
+.starter-card .quests{margin-top:8px}
+.push-card .btn.ghost{margin-top:6px}

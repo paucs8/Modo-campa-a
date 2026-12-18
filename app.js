@@ -1426,7 +1426,7 @@ function viewOnboarding() {
       <div class="fld"><span>Tu color</span>${viewColorPicker(S.color, 'setProfileColor')}</div>
       <div class="fld"><span>¿Con qué empiezas?</span><div class="starters">${starters.map(c =>
         `<button type="button" class="starter ${ui.onboardCamps[c.id] ? 'on' : ''}" data-act="toggleStarter" data-k="${c.id}" aria-pressed="${!!ui.onboardCamps[c.id]}"><span class="check">${GLYPH.check}</span><span><b>${c.title}</b><small>${c.sub}</small></span></button>`)}</div>
-        <p class="hint">Luego puedes crear tus propias campañas. Después te harás tu personaje.</p></div>
+        <p class="hint">Elige 1 o 2 para empezar: mejor poco y constante. Luego puedes añadir más o crear las tuyas.</p></div>
       <button class="btn primary wide">Empezar</button>
     </form>
     ${when(ui.sync !== 'off', '<p class="hint center">¿Ya tienes cuenta? <button class="linkbtn" data-act="syncInfo">Entra aquí</button></p>')}`;
@@ -1630,6 +1630,19 @@ function viewInstallCard() {
   return html`<section class="panel install-card nofold"><h3>📲 Ponla en tu pantalla de inicio</h3>
     <p class="hint">Así se abre como una app, a pantalla completa, y te pueden llegar los avisos.</p>
     ${viewInstallSteps()}<button class="btn ghost" data-act="hideInstall">Ahora no</button></section>`;
+}
+/** En el Inicio, a partir del segundo día de uso: casi nadie tenía los avisos puestos. */
+function viewPushCard() {
+  if (!cloud.user || avisos.endpoint || starterVisible() || activeDays().size < 2) return '';
+  let hid = null; try { hid = localStorage.getItem('mc-pushcard'); } catch (e) { /* sin almacenamiento */ }
+  if (hid && dayNum(today()) - dayNum(hid) < 7) return '';
+  if ('Notification' in window && Notification.permission === 'denied') return '';
+  const ios = isIOS() && !isStandalone();
+  if (!ios && !pushSupported()) return '';
+  return html`<section class="panel nofold push-card"><h3>🔔 Que no se te escape la racha</h3>
+    <p class="hint">Te aviso si te faltan misiones para el cofre, si tu racha está en peligro o si alguien te pasa en la liga. Nada más.</p>
+    ${ios ? html`<p class="hint">En iPhone primero hay que poner la app en la pantalla de inicio:</p>${viewInstallSteps()}<p class="hint">Luego ábrela desde el icono y toca «Activar avisos».</p>` : '<button class="btn primary wide" data-act="pushOn">Activar avisos</button>'}
+    <button class="btn ghost sm" data-act="pushCardHide">Ahora no</button></section>`;
 }
 function viewPushPanel() {
   const on = !!avisos.endpoint && (!('Notification' in window) || Notification.permission === 'granted');
@@ -1970,7 +1983,7 @@ const HOME_DEFAULT = ['daily', 'camps', 'group', 'week', 'duels', 'vouchers', 'r
 const homePanels = () => { const saved = (S.homeOrder || []).filter(k => HOME_PANELS[k]); return [...saved, ...HOME_DEFAULT.filter(k => !saved.includes(k))]; };
 function viewHome() {
   const list = homePanels();
-  return viewInstallCard() + viewHero() + list.map(k => HOME_PANELS[k].view()).join('')
+  return viewInstallCard() + viewHero() + viewStarter() + viewPushCard() + list.map(k => HOME_PANELS[k].view()).join('')
     + (ui.sortHome ? html`<section class="panel nofold porder"><h3>Orden del inicio <span class="label">Toca las flechas</span></h3>
       <ol>${list.map((k, i) => `<li><span>${HOME_PANELS[k].name}</span><span class="pbtns"><button class="icon-b" data-act="homeMove" data-k="${k}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir">↑</button><button class="icon-b" data-act="homeMove" data-k="${k}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="Bajar">↓</button></span></li>`).join('')}</ol>
       <div class="edit-row">${when(S.homeOrder, '<button class="btn ghost sm" data-act="homeReset">Orden de siempre</button>')}<button class="btn primary sm" data-act="sortHome">Listo</button></div></section>`
@@ -2007,6 +2020,29 @@ function groupChallenge() {
   const parts = rows.map(r => ({ r, v: kind.val(r) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
   const total = parts.reduce((a, x) => a + x.v, 0);
   return { mon, kind, target, total, parts, done: total >= target, claimed: !!(S.groupWins || {})[mon] };
+}
+// ---------- Primeros pasos: un reto corto para que quien empieza no se pierda ----------
+const STARTER_PRIZE = { coins: 50, shields: 1 };
+function starterSteps() {
+  const body = S.campaigns.find(c => c.tracker === 'body');
+  const anyQuest = Object.keys(S.daily).some(d => Object.values(S.daily[d].habits || {}).some(Boolean)) || Object.keys(S.dailyDone || {}).length > 0 || Object.keys(S.activity || {}).length > 0;
+  const steps = [
+    { k: 'quest', t: 'Haz tu primera misión', sub: 'Cualquiera de las de hoy, aquí abajo', ok: anyQuest || S.train.length > 0, act: 'data-act="scrollDaily"' },
+    body ? { k: 'train', t: 'Apunta tu primer entreno', sub: 'Aunque sea un paseo: cuenta', ok: S.train.length > 0, act: `data-act="open" data-id="${body.id}"` }
+      : { k: 'adv', t: 'Avanza en una campaña', sub: 'Marca una misión de tu campaña', ok: Object.keys(S.activity || {}).length > 0, act: `data-act="open" data-id="${(S.campaigns[0] || {}).id || 'home'}"` },
+    { k: 'chest', t: 'Abre tu primer cofre', sub: `Con ${QUEST_NEED} misiones del día`, ok: Object.values(S.daily).some(v => v.chest), act: 'data-act="scrollDaily"' },
+  ];
+  if (cloud.user) steps.push({ k: 'push', t: 'Activa los avisos', sub: 'Para que no se te escape la racha', ok: !!avisos.endpoint, act: 'data-act="open" data-id="profile"' });
+  return steps;
+}
+const starterVisible = () => S.onboarded && !S.starterDone && activeDays().size < 15;
+function viewStarter() {
+  if (!starterVisible()) return '';
+  const steps = starterSteps(), n = steps.filter(x => x.ok).length, all = n === steps.length;
+  return html`<section class="panel nofold starter-card"><h3>Primeros pasos <span class="label num">${n}/${steps.length}</span></h3>
+    <p class="hint">Hazlos y te llevas +${STARTER_PRIZE.coins} monedas y un escudo de racha.</p>
+    <ul class="quests">${steps.map(x => `<li><button class="quest ${x.ok ? 'done' : ''}" ${x.ok ? '' : x.act}><span class="check">${GLYPH.check}</span><span class="txt"><b>${x.t}</b><small>${x.sub}</small></span>${x.ok ? '' : `<span class="go">${GLYPH.chev}</span>`}</button></li>`).join('')}</ul>
+    ${when(all, `<button class="btn primary wide" data-act="starterClaim">Recoger premio</button>`)}</section>`;
 }
 function viewGroupChallenge() {
   const g = groupChallenge();
@@ -2146,7 +2182,7 @@ function viewTraining() {
   return html`<section class="panel nofold train-panel"><h3>Tus entrenos</h3>
     <div class="trio"><div><b>${S.train.length}</b><span>Total</span></div><div><b>${S.train.filter(k => week.has(k)).length}</b><span>Esta semana</span></div><div><b>${streak()}</b><span>Días de racha</span></div></div>
     ${when(recent.length, html`<div class="stack-s"><span class="label">Últimos entrenos</span><ul class="hist sess-hist">${recent.map(se => `<li><b>${esc(se.rname || 'Entreno')}</b><span>${shortDate(se.d)}${sessionLine(se) ? ' · ' + sessionLine(se) : ''}${se.note ? ' · ' + esc(se.note) : ''}${se.d >= TRAIN_CUTOFF ? ` · +${sessionXP(se)} XP` : ''}</span>${confirmBtn('deleteSession', se.id, 'Borrar')}</li>`)}</ul></div>`)}
-    <button class="link-btn" data-act="toggleTrainedToday">${trainedDay ? `${dayName[0].toUpperCase() + dayName.slice(1)} ya cuenta como entrenado · quitar` : `Solo marcar ${dayName} como entrenado, sin detalles`}</button></section>`;
+    <button class="link-btn" data-act="toggleTrainedToday">${trainedDay ? `${dayName[0].toUpperCase() + dayName.slice(1)} ya cuenta como entrenado · quitar` : `Solo marcar ${dayName} como entrenado (eliges cuánto rato)`}</button></section>`;
 }
 function viewRoutineTpl() {
   const have = new Set(S.routines.map(r => r.tpl));
@@ -2173,6 +2209,16 @@ function viewSharedRoutine(f) {
   const det = x => esc(x.name) + ' ' + (x.sets || 1) + '×' + (x.kind === 'peso' || x.kind === 'reps' ? (x.repMin === x.repMax ? x.repMax : x.repMin + '-' + x.repMax) : (x.kind === 'run' ? 'km' : x.kind === 'seg' ? 's' : 'min'));
   return `<li><div class="tpl shared"><span class="tpl-e" style="background:${esc(colorHex(f.color))};color:#111;font-weight:800">${esc((f.name || '?').charAt(0).toUpperCase())}</span><span class="txt"><b>${esc(r.name)}</b><small>de ${esc(f.name)} · ${(r.ex || []).map(det).join(', ')}</small></span>
     <button class="btn sm ${mine ? '' : 'primary'}" data-act="copyRoutine" data-id="${esc(f.user_id)}" data-k="${f.idx}" ${mine ? 'disabled' : ''}>${mine ? 'La tienes' : 'Copiar'}</button></div></li>`;
+}
+function viewQuickMark() {
+  const q = ui.qmark, xp = Math.max(2, Math.round(Math.min(120, q.mins) * INTENSITY[q.int].xpm));
+  return html`<div class="sheet-bg" data-act="qmClose"></div><section class="sheet qmark" role="dialog" aria-label="Marcar entreno"><div class="sheet-grip"></div>
+    <div class="edit-row spread"><h3>Entreno ${deDay(ui.logDay || 0)}</h3><button class="btn ghost" data-act="qmClose">Cerrar</button></div>
+    <span class="label">¿Cuánto rato?</span><div class="chips">${[20, 30, 45, 60, 90, 120].map(m => `<button class="chip-btn" data-act="qmMins" data-k="${m}" aria-pressed="${q.mins === m}">${m < 60 ? m + ' min' : String(m / 60).replace('.', ',') + ' h'}</button>`).join('')}</div>
+    <span class="label">¿Cómo de intenso?</span><div class="chips">${Object.entries(INTENSITY).map(([k, v]) => `<button class="chip-btn" data-act="qmInt" data-k="${k}" aria-pressed="${q.int === k}">${v.label}</button>`).join('')}</div>
+    <small class="hint">${INTENSITY[q.int].hint}</small>
+    <button class="btn primary wide" data-act="qmSave">Marcar · +${xp} XP</button>
+    <small class="hint">Si quieres apuntar series y pesos, usa «Entrenar ahora» o «Ya lo he hecho».</small></section>`;
 }
 function viewStartPicker() {
   return html`<div class="sheet-bg" data-act="closeSheet"></div><section class="sheet" role="dialog" aria-label="Entrenar ahora"><div class="sheet-grip"></div>
@@ -2698,7 +2744,7 @@ function render() {
   }
   nav.hidden = false;
   const main = campaign ? viewCampaign(campaign) : ui.view === 'shop' ? viewShop() : ui.view === 'ranking' ? viewRanking() : ui.view === 'profile' ? viewProfile() : ui.view === 'player' ? viewPlayer() : ui.view === 'ideas' ? viewIdeas() : ui.view.startsWith('rt:') && S.routines.some(r => 'rt:' + r.id === ui.view) ? viewRoutinePage(S.routines.find(r => 'rt:' + r.id === ui.view)) : viewHome();
-  document.getElementById('app').innerHTML = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
+  document.getElementById('app').innerHTML = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.qmark ? viewQuickMark() : '') + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
     + `<datalist id="ex-list">${COMMON_EXERCISES.map(n => `<option value="${n}">`).join('')}</datalist>`;
   nav.innerHTML = viewNav();
   enhance();
@@ -2844,7 +2890,12 @@ const actions = {
   decrement: el => hitBoss(el, s => { const { c, m } = findMission(el); if (m.count > 0) { m.count--; countLog(m, -1); logActivity(s, c.id, -1); if (m.count < m.target) m.doneAt = null; } }),
 
   // Perfil, bienvenida y ranking
-  toggleStarter: el => { const k = el.dataset.k, on = !ui.onboardCamps[k]; ui.onboardCamps[k] = on; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); },
+  toggleStarter: el => {
+    const k = el.dataset.k, on = !ui.onboardCamps[k];
+    // Empezar con muchas campañas abruma (quien eligió 4 no volvió): como mucho 2, luego se añaden más
+    if (on && Object.values(ui.onboardCamps).filter(Boolean).length >= 2) { toast('Empieza con 2 como mucho. Luego puedes añadir más'); return; }
+    ui.onboardCamps[k] = on; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on);
+  },
   setProfileColor: el => update(s => { s.color = colorHex(el.dataset.k); }, { reward: false }),
   setLook: el => update(s => {
     const v = el.dataset.v;
@@ -2993,6 +3044,13 @@ const actions = {
       if (s.weight.start == null) s.weight.start = kg;
     });
   },
+  starterClaim: () => {
+    if (!starterSteps().every(x => x.ok) || S.starterDone) return;
+    update(s => { s.starterDone = today(); s.shields = (s.shields || 0) + STARTER_PRIZE.shields; s.coinLog.push({ id: uid(), d: today(), amount: STARTER_PRIZE.coins, note: 'Primeros pasos' }); }, { reward: false });
+    toast(`+${STARTER_PRIZE.coins} monedas y un escudo. ¡Ya estás dentro!`);
+  },
+  scrollDaily: () => { const e = document.querySelector('section.daily'); if (e) e.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+  pushCardHide: () => { try { localStorage.setItem('mc-pushcard', today()); } catch (e) { /* sin almacenamiento */ } render(); },
   groupClaim: () => { const g = groupChallenge(); if (!g || !g.done || g.claimed) return; update(s => { s.groupWins[g.mon] = { ...GROUP_PRIZE }; }); toast(`+${GROUP_PRIZE.coins} monedas para ti. ¡Bien, equipo!`); },
   sortHome: () => { ui.sortHome = !ui.sortHome; render(); if (ui.sortHome) { const e = document.querySelector('.porder'); if (e) e.scrollIntoView({ block: 'center' }); } },
   homeMove: el => update(s => { const list = homePanels(), i = list.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; s.homeOrder = list; }, { reward: false }),
@@ -3021,10 +3079,20 @@ const actions = {
     if (!(kg >= 30 && kg <= 250)) { toast('Pon un peso entre 30 y 250 kg'); return; }
     ui.wGoalEdit = false; update(s => { s.weight.goal = kg; }); toast('Objetivo guardado');
   },
-  toggleTrainedToday: () => update(s => {
-    const d = logDate(), i = s.train.indexOf(d);
-    if (i >= 0) s.train.splice(i, 1); else { s.train.push(d); s.train.sort(); }
-  }),
+  // Marcar el día como entrenado: se pregunta cuánto rato, para que la XP sea justa (antes solo daba 5)
+  toggleTrainedToday: () => {
+    const d = logDate();
+    if (S.train.includes(d)) { update(s => { s.train = s.train.filter(x => x !== d); s.sessions = s.sessions.filter(x => !(x.d === d && x.quick)); }); return; }
+    ui.qmark = { mins: 45, int: 'media' }; render();
+  },
+  qmMins: el => { ui.qmark.mins = +el.dataset.k; render(); },
+  qmInt: el => { ui.qmark.int = el.dataset.k; render(); },
+  qmSave: () => {
+    const d = logDate(), q = ui.qmark; ui.qmark = null;
+    update(s => { s.sessions.push({ id: uid(), d, routine: null, rname: 'Entreno', ex: {}, mins: q.mins, note: '', activity: 'Entreno', int: q.int, quick: true }); if (!s.train.includes(d)) { s.train.push(d); s.train.sort(); } });
+    postFeed('workout', `ha entrenado ${q.mins} min`, 'w:' + d + ':q');
+  },
+  qmClose: () => { ui.qmark = null; render(); },
   logDay: el => { ui.logDay = +el.dataset.k; render(); if (ui.logDay) toast(`Apuntando para ${dayWord(ui.logDay)}`); },
 
   // Rutinas y sesiones
