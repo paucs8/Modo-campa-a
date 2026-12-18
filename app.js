@@ -1859,9 +1859,11 @@ function viewFeedItem(f) {
 }
 function viewFeed(limit) {
   if (!cloud.user || ui.feedState === 'missing' || ui.feedState === 'error') return '';
-  const list = (ui.feed || []).filter(f => isRival(f.user_id)).slice(0, limit || 40);
-  return html`<section class="feed"><div class="edit-row spread"><h2 class="sec-t">${limit ? 'Lo último' : 'Actividad'}</h2>${limit && (ui.feed || []).length > limit ? '<button class="btn ghost" data-act="open" data-id="ranking">Ver todo</button>' : ''}</div>
-    ${list.length ? `<ul class="fl">${list.map(viewFeedItem).join('')}</ul>` : `<p class="hint">${ui.feed ? 'Aún no hay nada. Supera un nivel, entrena o abre un cofre y saldrá aquí para los demás.' : 'Cargando…'}</p>`}</section>`;
+  const all = (ui.feed || []).filter(f => isRival(f.user_id)), list = all.slice(0, limit || 40);
+  const open = !!ui.feedOpen, last = all[0];
+  const lastTxt = last ? `${last.user_id === cloud.user.id ? 'Tú' : esc(((ui.ranking || []).find(r => r.user_id === last.user_id) || last).name || 'Alguien')} ${esc(last.user_id === cloud.user.id ? last.text.replace(/^ha /, 'has ') : last.text)}` : '';
+  return html`<section class="feed ${open ? 'open' : ''}"><button class="feed-toggle" data-act="feedToggle" aria-expanded="${open}"><span class="txt"><b class="sec-t">${limit ? 'Lo último' : 'Actividad'}</b>${!open && last ? `<small>${lastTxt} · ${ago(last.created_at)}</small>` : ''}</span><span class="chev">${open ? '−' : '+'}</span></button>
+    ${!open ? '' : list.length ? `<ul class="fl">${list.map(viewFeedItem).join('')}</ul>${limit && all.length > limit ? '<button class="btn ghost sm" data-act="open" data-id="ranking">Ver todo</button>' : ''}` : `<p class="hint">${ui.feed ? 'Aún no hay nada. Supera un nivel, entrena o abre un cofre y saldrá aquí para los demás.' : 'Cargando…'}</p>`}</section>`;
 }
 /** Debajo del ranking: eliges a alguien en un desplegable y ves de dónde saca su XP esta semana. */
 function viewXpFrom(rows) {
@@ -3163,6 +3165,7 @@ const actions = {
   scrollDaily: () => { const e = document.querySelector('section.daily'); if (e) e.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   pushCardHide: () => { try { localStorage.setItem('mc-pushcard', today()); } catch (e) { /* sin almacenamiento */ } render(); },
   groupClaim: () => { const g = groupChallenge(); if (!g || !g.done || g.claimed) return; update(s => { s.groupWins[g.mon] = { ...GROUP_PRIZE }; }); toast(`+${GROUP_PRIZE.coins} monedas para ti. ¡Bien, equipo!`); },
+  feedToggle: () => { ui.feedOpen = !ui.feedOpen; render(); },
   sortHome: () => { ui.sortHome = !ui.sortHome; render(); if (ui.sortHome) { const e = document.querySelector('.porder'); if (e) e.scrollIntoView({ block: 'center' }); } },
   homeMove: el => update(s => { const list = homePanels(), i = list.indexOf(el.dataset.k), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; s.homeOrder = list; }, { reward: false }),
   homeReset: () => update(s => { delete s.homeOrder; }, { reward: false }),
