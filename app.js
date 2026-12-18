@@ -104,6 +104,8 @@ function itemImg(key) {
   return (spriteCache[key] = cv.toDataURL());
 }
 const XP = { train: 5, record: 10, daily: 2 };
+// Reajuste de puntos del 18/12/2026: lo nuevo cuenta con el valor nuevo, lo de antes se queda como estaba
+const BALANCE_CUTOFF = '2026-12-18';
 // Monedas: desde el 21/11/2026 se ganan más despacio (lo de antes se queda como estaba)
 const COINS = { train: 2, record: 5, missionShare: 0.3 };
 const COINS_OLD = { train: 3, missionShare: 0.5 }, COINS_CUTOFF = '2026-11-21', COINS_CUTOFF_MS = new Date(COINS_CUTOFF + 'T00:00').getTime();
@@ -205,7 +207,7 @@ function defaultCampaigns() {
     { id: 'carnet', name: 'Carnet de conducir', icon: 'car', color: 'orange', sub: 'Del papeleo al examen práctico', levels: [
       level('Papeleo', [mission('Elegir autoescuela', 20), mission('Matricularme', 30), mission('Pasar el psicotécnico (reconocimiento médico)', 40), mission('Pagar la tasa de la DGT', 20)]),
       level('Teórico', [Object.assign(count('Hacer tests de práctica', 60, 20), { unit: 3 }), Object.assign(count('Hacer tests de práctica', 180, 60), { unit: 3 }), mission('5 tests seguidos con 3 fallos o menos', 50), mission('Fecha de examen teórico confirmada', 20), mission('Aprobar el teórico', 150)]),
-      level('Práctico', [mission('Primera clase práctica', 30), Object.assign(count('Clases prácticas', 75, 15), { unit: 5 }), mission('Simulacro de examen sin eliminatorias', 60), mission('Fecha de examen práctico confirmada', 20)]),
+      level('Práctico', [mission('Primera clase práctica', 30), Object.assign(count('Clases prácticas', 300, 15), { unit: 20 }), mission('Simulacro de examen sin eliminatorias', 60), mission('Fecha de examen práctico confirmada', 20)]),
       level('Jefe final', [mission('Aprobar el práctico', 250), mission('Primer viaje solo', 50)]),
     ] },
     { id: 'fisico', name: 'Físico', icon: 'dumbbell', color: 'lime', sub: 'Bajar peso y ganar músculo', tracker: 'body', levels: [
@@ -225,7 +227,7 @@ const TEMPLATES = [
     level('Jefe final', [mission('Llegar al objetivo', 200), mission('Darme un capricho pequeño por conseguirlo', 30)]) ] },
   { key: 'examen', emoji: '📚', name: 'Aprobar un examen', sub: 'Del temario al aprobado', icon: 'book', color: 'blue', levels: () => [
     level('Organización', [mission('Apuntar la fecha del examen', 10), mission('Reunir todos los apuntes', 20), mission('Hacer un calendario de estudio', 30)]),
-    level('Estudio', [count('Sesiones de 45 minutos', 80, 20), mission('Resumen de cada tema', 50), count('Repasos de temas', 50, 10)]),
+    level('Estudio', [count('Sesiones de 45 minutos', 200, 20), mission('Resumen de cada tema', 50), count('Repasos de temas', 50, 10)]),
     level('Práctica', [count('Exámenes de otros años', 60, 5), mission('Explicar un tema en voz alta sin mirar', 40)]),
     level('Jefe final', [mission('Aprobar el examen', 250)]) ] },
   { key: 'leer', emoji: '📖', name: 'Leer más', sub: 'Coger el hábito de leer', icon: 'book', color: 'pink', levels: () => [
@@ -359,6 +361,12 @@ const defaultState = () => ({ v: 5, name: '', onboarded: false, color: '#C7B5FF'
 
 /** Pone al día datos guardados por versiones anteriores. */
 function migrate(s) {
+  // Cosas que cuestan y no se pueden hacer cada día valen más desde el reajuste (solo lo que se haga a partir de ahí)
+  (s.campaigns || []).forEach(c => c.levels.forEach(l => l.missions.forEach(m => {
+    if (m.type !== 'count' || m.unitNew) return;
+    if (c.id === 'carnet' && /clases pr[aá]cticas/i.test(m.name)) m.unitNew = { from: BALANCE_CUTOFF, unit: 20 };
+    if (/sesiones de 45 minutos/i.test(m.name)) m.unitNew = { from: BALANCE_CUTOFF, unit: 10 };
+  })));
   (s.campaigns || []).forEach(c => c.id === 'carnet' && c.levels.forEach(l => l.missions.forEach(m => {
     if (m.type !== 'count' || m.unit) return;
     if (/tests de pr[aá]ctica/i.test(m.name)) { m.unit = 3; m.xp = m.target * 3; }
@@ -462,8 +470,15 @@ const progress = m => (m.type === 'count' ? clamp(m.count / m.target) : m.type =
 const isDone = m => progress(m) >= 1;
 // Misiones que se repiten (tests, clases…): cada vez da su XP, no solo al terminar
 const unitXP = m => m.unit || Math.max(1, Math.round(m.xp / Math.max(1, m.target || 1)));
-const missionXP = m => (m.type === 'count' ? Math.min(m.count || 0, m.target) * unitXP(m) : isDone(m) ? m.xp : 0);
-const missionMaxXP = m => (m.type === 'count' ? m.target * unitXP(m) : m.xp);
+const unitAt = (m, d) => (m.unitNew && d >= m.unitNew.from ? m.unitNew.unit : unitXP(m));
+function missionXP(m) {
+  if (m.type !== 'count') return isDone(m) ? m.xp : 0;
+  const n = Math.min(m.count || 0, m.target);
+  if (!m.unitNew) return n * unitXP(m);
+  const fresh = Math.min(n, Object.entries(m.log || {}).reduce((a, [d, k]) => a + (d >= m.unitNew.from ? k : 0), 0));
+  return n * unitXP(m) + fresh * (m.unitNew.unit - unitXP(m));
+}
+const missionMaxXP = m => (m.type === 'count' ? m.target * (m.unitNew ? m.unitNew.unit : unitXP(m)) : m.xp);
 /** Apunta en qué día se hizo cada repetición (para la XP de la semana). */
 function countLog(m, delta, date = logDate()) {
   const log = (m.log = m.log || {});
@@ -539,12 +554,8 @@ function trainByDay() {
 }
 const trainXP = () => Object.values(trainByDay()).reduce((a, n) => a + n, 0);
 function levelOf(xp) { let L = 1; while (xpForLevel(L + 1) <= xp) L++; return L; }
-function streak() {
-  const set = new Set(S.train), d = new Date();
-  if (!set.has(today())) d.setDate(d.getDate() - 1);
-  let n = 0; while (set.has(dateKey(d))) { n++; d.setDate(d.getDate() - 1); }
-  return n;
-}
+/** Una sola racha para todo: días seguidos haciendo algo (entrenar, un hábito, una misión…). Los escudos la salvan. */
+function streak() { return activeStreak(); }
 /* ---------- Juego: diarias, cofres, monedas, ánimo del personaje y jefes ---------- */
 const hash = str => [...str].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
 const dayOf = (s, date = today()) => (s.daily[date] = s.daily[date] || {});
@@ -557,19 +568,23 @@ function logActivity(s, cid, delta) {
   day[cid] = Math.max(0, (day[cid] || 0) + delta);
 }
 
-/** Las 3 misiones de un día: entrenar, avanzar en una campaña y un hábito, siempre las mismas para esa fecha. */
+/** Las misiones de un día: 6 opciones (siempre las mismas para esa fecha) y con hacer 3 cualesquiera se abre el cofre.
+ *  Las campañas en espera no salen, para que un día sin clase de prácticas no te deje sin cofre. */
+const QUEST_NEED = 3, QUEST_OPTIONS = 6;
 function dailyQuests(date = today()) {
   const seed = hash(date), quests = [];
   const body = S.campaigns.find(c => c.tracker === 'body');
   if (body) quests.push({ key: 'train', kind: 'train' });
-  const open = S.campaigns.filter(c => c.tracker !== 'body' && campaignProgress(c) < 1);
-  if (open.length) { const c = open[seed % open.length]; quests.push({ key: 'adv:' + c.id, kind: 'advance', cid: c.id }); }
+  const open = seededShuffle(S.campaigns.filter(c => c.tracker !== 'body' && !c.paused && campaignProgress(c) < 1), seed);
+  open.slice(0, 2).forEach(c => quests.push({ key: 'adv:' + c.id, kind: 'advance', cid: c.id }));
   const pool = HABITS.map(h => ({ key: h.key, kind: 'habit', label: h.label }));
-  if (body && S.weight.goal != null) pool.push({ key: 'weigh', kind: 'weigh' });
+  if (body && S.weight.goal != null) pool.unshift({ key: 'weigh', kind: 'weigh' });
   let n = seed;
-  while (quests.length < 3 && pool.length) { quests.push(pool.splice(n % pool.length, 1)[0]); n = Math.floor(n / 7) + 3; }
+  while (quests.length < QUEST_OPTIONS && pool.length) { quests.push(pool.splice(n % pool.length, 1)[0]); n = Math.floor(n / 7) + 3; }
   return quests;
 }
+const questsDone = (date = today()) => dailyQuests(date).filter(q => questDone(q, date)).length;
+const questsMet = (date = today()) => questsDone(date) >= QUEST_NEED;
 function questDone(q, date = today()) {
   switch (q.kind) {
     case 'train': return S.train.includes(date);
@@ -594,7 +609,7 @@ function coinsEarned() {
   const fromTrain = Object.entries(trainByDay()).reduce((a, [d, xp]) => a + (d < COINS_CUTOFF ? (xp ? COINS_OLD.train : 0) : d < TRAIN_CUTOFF ? (xp ? COINS.train : 0) : Math.max(xp ? 1 : 0, Math.round(xp * 0.15))), 0);
   return fromMissions + fromTrain + totalRecords() * COINS.record + chestTotals().coins + S.coinLog.reduce((a, c) => a + c.amount, 0);
 }
-const chestReady = () => !(S.daily[today()] || {}).chest && dailyQuests().every(q => questDone(q));
+const chestReady = () => !(S.daily[today()] || {}).chest && questsMet();
 const coinsSpent = () => S.purchases.reduce((a, p) => a + p.cost, 0);
 const coins = () => Math.max(0, coinsEarned() - coinsSpent());
 
@@ -612,10 +627,10 @@ function mood() {
   let run = 0; while (days.has(dateKey(d))) { run++; d.setDate(d.getDate() - 1); }
   const last = [...days].sort().pop();
   const idle = last ? Math.round((new Date(t + 'T12:00') - new Date(last + 'T12:00')) / 864e5) : null;
-  const quests = dailyQuests(), left = quests.filter(q => !questDone(q)).length, chest = (S.daily[t] || {}).chest;
+  const left = Math.max(0, QUEST_NEED - questsDone()), chest = (S.daily[t] || {}).chest;
   if (activeToday && chest) return { kind: 'proud', line: run >= 2 ? `Cofre abierto y ${run} días seguidos. Así sí.` : 'Cofre de hoy abierto. Mañana más.' };
   if (activeToday && run >= 3) return { kind: 'fire', line: `${run} días seguidos. ${left ? `Te ${left === 1 ? 'queda 1 misión' : 'quedan ' + left + ' misiones'} para el cofre.` : 'Abre el cofre.'}` };
-  if (activeToday) return { kind: 'happy', line: left ? `Buen arranque. Te ${left === 1 ? 'queda 1 misión' : 'quedan ' + left + ' misiones'} para el cofre.` : '¡Las 3 hechas! Abre el cofre.' };
+  if (activeToday) return { kind: 'happy', line: left ? `Buen arranque. Te ${left === 1 ? 'queda 1 misión' : 'quedan ' + left + ' misiones'} para el cofre.` : '¡3 misiones hechas! Abre el cofre.' };
   if (idle != null && idle >= 2) return { kind: 'tired', line: `Llevamos ${idle} días parados… Una misión pequeña y arrancamos.` };
   if (run >= 2) return { kind: 'idle', line: `Racha de ${run} días en juego. Haz una misión hoy y la salvas.` };
   return { kind: 'idle', line: idle === 1 ? 'Ayer bien. ¿Seguimos hoy?' : '¿Empezamos? Tus misiones de hoy están aquí abajo.' };
@@ -677,7 +692,7 @@ function xpParts(date, until) {
   S.campaigns.forEach(c => {
     const name = c.name || 'Campaña';
     c.levels.forEach(l => l.missions.forEach(m => {
-      if (m.type === 'count') { Object.entries(m.log || {}).forEach(([d, n]) => { if (inRange(d)) add(name, n * unitXP(m)); }); return; }
+      if (m.type === 'count') { Object.entries(m.log || {}).forEach(([d, n]) => { if (inRange(d)) add(name, n * unitAt(m, d)); }); return; }
       if (m.type !== 'auto' && isDone(m) && m.doneAt && m.doneAt >= from && m.doneAt < to) add(name, m.xp);
     }));
   });
@@ -995,7 +1010,7 @@ const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in win
 const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 const b64ToBytes = b64 => { const s = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, ch => ch.charCodeAt(0)); };
-const allDailyDone = () => dailyQuests().every(q => questDone(q));
+const allDailyDone = () => questsMet();
 function pushRow() {
   const row = { endpoint: avisos.endpoint, user_id: cloud.user.id, items: S.dailyItems.filter(i => i.hour != null).map(i => ({ n: `${i.emoji} ${i.name}`, h: i.hour, d: (S.dailyDone[today()] || []).includes(i.id) ? today() : null })), hour: avisos.hour, hour2: avisos.hour2 === avisos.hour ? null : avisos.hour2, kinds: avisos.kinds, rivals: S.rivals, done_day: allDailyDone() ? today() : null, updated_at: new Date().toISOString() };
   if (ui.pushItemsCol === false) delete row.items;   // tabla sin la columna nueva
@@ -1866,8 +1881,9 @@ function viewLogBanner() {
   return `<div class="log-banner"><span>✏️ Apuntando para <b>${dayWord(ui.logDay)}</b> (${d})</span><button data-act="logDay" data-k="0">Volver a hoy</button></div>`;
 }
 function viewDaily() {
-  const date = logDate(), quests = dailyQuests(date), done = quests.filter(q => questDone(q, date)).length, chest = (S.daily[date] || {}).chest, ready = done === quests.length && !chest;
-  return html`<section class="daily"><div class="edit-row spread"><h2 class="sec-t">Misiones ${deDay(ui.logDay || 0)}</h2><span class="label num">${done}/${quests.length}</span></div>
+  const date = logDate(), quests = dailyQuests(date), done = quests.filter(q => questDone(q, date)).length, chest = (S.daily[date] || {}).chest, ready = done >= QUEST_NEED && !chest;
+  return html`<section class="daily"><div class="edit-row spread"><h2 class="sec-t">Misiones ${deDay(ui.logDay || 0)}</h2><span class="label num">${Math.min(done, QUEST_NEED)}/${QUEST_NEED}</span></div>
+    <p class="hint q-hint">Elige: haz ${QUEST_NEED} de estas ${quests.length} y abres el cofre.</p>
     <ul class="quests">${quests.map(q => {
       const ok = questDone(q, date), t = questText(q);
       const act = q.kind === 'habit' ? `data-act="toggleHabit" data-k="${q.key}"` : q.kind === 'train' && ui.logDay ? 'data-act="toggleTrainedToday"' : q.kind === 'advance' ? `data-act="open" data-id="${q.cid}"` : 'data-act="open" data-id="fisico"';
@@ -1875,7 +1891,7 @@ function viewDaily() {
     })}</ul>
     <div class="chest ${ready ? 'ready' : chest ? 'opened' : ''}"><img src="${chest ? IMG.chestOpen : IMG.chest}" alt="">
       <div class="txt">${chest ? `<b>Cofre abierto</b><small class="num">+${chest.coins} monedas · +${chest.xp} XP${chest.gold ? ' · ¡dorado!' : ''}</small>`
-        : ready ? '<b>¡Cofre listo!</b><small>Has hecho las 3. Ábrelo.</small>' : `<b>Cofre del día</b><small>Completa las 3 misiones para abrirlo</small>`}</div>
+        : ready ? `<b>¡Cofre listo!</b><small>Has hecho ${QUEST_NEED}. Ábrelo.</small>` : `<b>Cofre del día</b><small>${done ? `Te ${QUEST_NEED - done === 1 ? 'falta 1' : 'faltan ' + (QUEST_NEED - done)}` : `Haz ${QUEST_NEED} misiones cualesquiera`} para abrirlo</small>`}</div>
       ${when(ready, '<button class="btn dark" data-act="openChest">Abrir</button>')}</div></section>`;
 }
 function viewDailyItems() {
@@ -1907,7 +1923,7 @@ function viewWeek() {
 function viewCampaignCard(c) {
   const li = currentLevelIndex(c), l = c.levels[li], next = l && l.missions.find(m => !isDone(m)), p = campaignProgress(c);
   return html`<button class="cc" style="background:${colorVar(c)}" data-act="open" data-id="${c.id}"><span class="ico">${ICONS[c.icon] || ICONS.star}</span>
-    <span class="lv">Nivel ${li + 1}${l ? ' · ' + esc(l.name) : ''}</span><b>${esc(c.name)}</b>
+    <span class="lv">${c.paused ? '⏸ En espera · ' : ''}Nivel ${li + 1}${l ? ' · ' + esc(l.name) : ''}</span><b>${esc(c.name)}</b>
     ${next ? `<span class="next">Siguiente: ${esc(next.name)}</span>` : when(p >= 1, '<span class="next">Campaña completada</span>')}
     <span class="big num">${pct(p)}%</span>${bar(p)}</button>`;
 }
@@ -2067,7 +2083,7 @@ function viewTraining() {
   const week = new Set(weekDays().map(d => d.key)), dayName = dayWord(ui.logDay || 0), trainedDay = S.train.includes(logDate());
   const recent = S.sessions.slice(-6).reverse();
   return html`<section class="panel nofold train-panel"><h3>Tus entrenos</h3>
-    <div class="trio"><div><b>${S.train.length}</b><span>Total</span></div><div><b>${S.train.filter(k => week.has(k)).length}</b><span>Esta semana</span></div><div><b>${streak()}</b><span>Días seguidos</span></div></div>
+    <div class="trio"><div><b>${S.train.length}</b><span>Total</span></div><div><b>${S.train.filter(k => week.has(k)).length}</b><span>Esta semana</span></div><div><b>${streak()}</b><span>Días de racha</span></div></div>
     ${when(recent.length, html`<div class="stack-s"><span class="label">Últimos entrenos</span><ul class="hist sess-hist">${recent.map(se => `<li><b>${esc(se.rname || 'Entreno')}</b><span>${shortDate(se.d)}${sessionLine(se) ? ' · ' + sessionLine(se) : ''}${se.note ? ' · ' + esc(se.note) : ''}${se.d >= TRAIN_CUTOFF ? ` · +${sessionXP(se)} XP` : ''}</span>${confirmBtn('deleteSession', se.id, 'Borrar')}</li>`)}</ul></div>`)}
     <button class="link-btn" data-act="toggleTrainedToday">${trainedDay ? `${dayName[0].toUpperCase() + dayName.slice(1)} ya cuenta como entrenado · quitar` : `Solo marcar ${dayName} como entrenado, sin detalles`}</button></section>`;
 }
@@ -2550,7 +2566,8 @@ function viewCampaign(c) {
     <h2>${esc(c.name)}</h2>${when(c.sub, `<p>${esc(c.sub)}</p>`)}
     <div class="row"><span class="big num">${pct(p)}%</span>
       <div class="edit-row">${when(ui.editing && S.campaigns.length > 1, `<button class="btn danger on-color" data-act="deleteCampaign">${ui.armed === c.id ? '¿Borrar campaña?' : 'Borrar'}</button>`)}<button class="btn dark" data-act="toggleEditing">${ui.editing ? 'Listo' : 'Editar'}</button></div></div>
-    ${bar(p)}${when(ui.editing, `<div class="swatches camp-col" role="radiogroup" aria-label="Color de la campaña"><span class="label">Color</span>${COLORS.map(k => `<button data-act="campColor" data-k="${k}" aria-pressed="${k === c.color}" aria-label="Color ${k}" style="background:var(--${k})"></button>`).join('')}</div>`)}</section>
+    ${bar(p)}${when(ui.editing, `<div class="swatches camp-col" role="radiogroup" aria-label="Color de la campaña"><span class="label">Color</span>${COLORS.map(k => `<button data-act="campColor" data-k="${k}" aria-pressed="${k === c.color}" aria-label="Color ${k}" style="background:var(--${k})"></button>`).join('')}</div>`)}
+    ${when(c.tracker !== 'body' && (ui.editing || c.paused), `<div class="pause-row ${c.paused ? 'on' : ''}"><span>${c.paused ? '⏸ <b>En espera.</b> No te salen misiones suyas cada día y no cuenta en tu contra.' : '¿Ahora no puedes avanzar aquí (esperando clases, fechas…)?'}</span><button class="btn ${c.paused ? 'dark' : 'ghost'} sm" data-act="campPause">${c.paused ? 'Reanudar' : 'Poner en espera'}</button></div>`)}</section>
     ${when(ui.editing, viewPanelOrder(c))}
     ${campaignPanels(c).map(k => PANELS[k].view(c)).join('')}
     ${viewCampaignInfo(c)}`;
@@ -2589,7 +2606,9 @@ function viewCampaignInfo(c) {
     body && ['⚡ XP de los entrenos', `Va por minutos e intensidad (1 h de comba da mucho más que 20 min caminando) y cada récord suma +${XP.record}. Puedes entrenar varias veces al día: a partir de 60 XP en un día, lo demás cuenta la mitad.`],
     body && ['📋 Rutinas', 'Toca una rutina para ver qué toca hoy, empezarla o editarla. Las clases (como boxeo) solo piden el tiempo. Con «Entreno libre» puedes ir añadiendo ejercicios sin rutina.'],
     body && ['⚖️ Peso', 'El primer peso que apuntes queda como inicial. Pésate siempre en las mismas condiciones, por ejemplo al levantarte.'],
-    ['✏️ Editar', 'Con «Editar» arriba puedes cambiar niveles, misiones y el nombre de la campaña.'],
+    c.tracker !== 'body' && ['⏸ En espera', 'Si ahora no puedes avanzar (esperando clases, una fecha…), ponla en espera desde «Editar». No te saldrán misiones diarias de ella y tu racha no lo nota.'],
+    ['🔥 Racha', 'Cuenta los días seguidos que haces algo: entrenar, un hábito, una misión… Si un día fallas, un escudo de la tienda la salva.'],
+    ['✏️ Editar', 'Con «Editar» arriba puedes cambiar niveles, misiones, el color, el orden de los paneles y el nombre de la campaña.'],
   ].filter(Boolean);
   return html`<details class="panel c-info"><summary>ℹ️ Cómo funciona</summary><dl>${items.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></details>`;
 }
@@ -2834,8 +2853,9 @@ const actions = {
   toggleHabit: el => update(s => { const day = dayOf(s, logDate()), h = (day.habits = day.habits || {}); h[el.dataset.k] = !h[el.dataset.k]; }),
   openChest: () => {
     const date = logDate(), quests = dailyQuests(date);
-    if (!quests.every(q => questDone(q, date)) || (S.daily[date] || {}).chest) return;
-    const gold = Math.random() < 0.15, chest = { coins: (15 + Math.floor(Math.random() * 16)) * (gold ? 2 : 1), xp: gold ? 50 : 25, gold };
+    if (!questsMet(date) || (S.daily[date] || {}).chest) return;
+    // Desde el reajuste el cofre da menos XP (las monedas igual): antes valía más que una hora de entreno
+    const gold = Math.random() < 0.15, chest = { coins: (15 + Math.floor(Math.random() * 16)) * (gold ? 2 : 1), xp: gold ? 20 : 10, gold };
     update(s => { dayOf(s, date).chest = chest; });
     showChest(chest);
     if (gold) postFeed('chest', `ha abierto un cofre dorado: +${chest.coins} monedas`, 'chest:' + date);
@@ -2925,6 +2945,7 @@ const actions = {
     [list[i], list[j]] = [list[j], list[i]]; c.panels = list;
   }, { reward: false }),
   panelReset: () => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) delete c.panels; }, { reward: false }),
+  campPause: () => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) c.paused = !c.paused; }, { reward: false }),
   campColor: el => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) c.color = el.dataset.k; }, { reward: false }),
   wPace: el => update(s => { s.weight.pace = +el.dataset.k || null; }, { reward: false }),
   wGoalEdit: () => { ui.wGoalEdit = !ui.wGoalEdit; render(); },

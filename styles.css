@@ -1200,3 +1200,8 @@ details.wlog li .del{font-size:12px}
 .porder-list .pbtns{display:flex;gap:6px}
 .porder-list .icon-b{width:36px;height:36px;border-radius:12px;font-size:16px}
 .porder-list .icon-b:disabled{opacity:.25}
+
+.q-hint{margin:-4px 0 8px}
+.pause-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(0,0,0,.08);font-size:13px;line-height:1.35}
+.pause-row.on{background:rgba(0,0,0,.14)}
+.pause-row .btn{flex:none}
