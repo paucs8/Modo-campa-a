@@ -1710,3 +1710,13 @@ html[data-tone="aventura"] .camp-hero .bar{order:4}
 html[data-tone="aventura"] .camp-hero .row .edit-row{top:auto!important;bottom:auto}
 html[data-tone="aventura"] [role="tab"][aria-selected="false"]{color:var(--muted)!important}
 html[data-tone="aventura"] [role="tab"][aria-selected="true"]{background:var(--lime)!important;color:var(--on-acc)!important}
+/* Pastillas de monedas, racha y escudos: tres columnas iguales que no se pisan */
+html[data-tone="aventura"] .hero .hero-stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+html[data-tone="aventura"] .hero .hero-stats > *{min-width:0;width:100%;box-sizing:border-box;padding:9px 8px!important;justify-content:center;gap:6px!important;overflow:hidden}
+html[data-tone="aventura"] .hero .hero-stats .coins-btn .coins{display:inline-flex!important;align-items:center;gap:6px;background:none!important;padding:0!important;font-size:18px!important}
+html[data-tone="aventura"] .hero .hero-stats .coins-btn .coins span{background:none!important;padding:0!important;font-size:18px!important}
+html[data-tone="aventura"] .hero .hstat b{font-size:18px}
+html[data-tone="aventura"] .hero .hstat .hic,html[data-tone="aventura"] .hero .coins img{width:26px!important;height:26px!important;flex:0 0 26px}
+html[data-tone="aventura"] .hero .hero-stats{grid-template-columns:minmax(max-content,1.4fr) 1fr 1fr!important}
+html[data-tone="aventura"] .hero .hero-stats .coins-btn{display:flex!important;align-items:center}
+html[data-tone="aventura"] .hero .hero-stats > *{overflow:visible!important;padding:9px 10px!important}
