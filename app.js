@@ -2767,9 +2767,19 @@ function evolveLevels(c) {
   out[out.length - 1].name = c.levels[c.levels.length - 1].name;
   return out;
 }
+const bossKey = c => c.tracker === 'body' ? 'fisico' : BOSS_ART[c.id] ? c.id : BOSS_ART[c.tpl] ? c.tpl : (BOSS_WORDS.find(([re]) => re.test(normTxt(c.name))) || [])[1];
+// Campañas con final (el carnet, un examen…): una vez conseguido no tiene sentido volver a empezar.
+// Ahí el jefe va cambiando de fase mientras avanzas por los niveles. Las infinitas (entrenar, ahorrar, leer…)
+// son las que, al tumbarlo, pueden hacerlo evolucionar con objetivos más difíciles.
+const bossFinite = c => ['carnet', 'examen'].includes(bossKey(c)) || /carnet|examen|oposici|aprobar/.test(normTxt(c.name)) || !evolveLevels(c);
+function bossStage(c) {
+  if (!bossFinite(c)) return (c.past || []).length + 1;
+  const b = boss(c), n = c.levels.length;
+  if (b && b.defeated) return 4;
+  return Math.min(4, 1 + Math.floor(currentLevelIndex(c) * 4 / Math.max(1, n)));
+}
 function bossArt(c) {
-  const key = c.tracker === 'body' ? 'fisico' : BOSS_ART[c.id] ? c.id : BOSS_ART[c.tpl] ? c.tpl : (BOSS_WORDS.find(([re]) => re.test(normTxt(c.name))) || [])[1];
-  const a = BOSS_ART[key] || ['golem', 'El Gólem'], stage = (c.past || []).length + 1;
+  const a = BOSS_ART[bossKey(c)] || ['golem', 'El Gólem'], stage = bossStage(c);
   // Cada jefe tiene 4 fases dibujadas (la 1 es la normal); a partir de la 4 se queda con la última
   return { img: stage > 1 ? `assets/bosses/evo/${a[0]}_f${Math.min(stage, 4)}.webp` : `assets/bosses/${a[0]}.png`, base: `assets/bosses/${a[0]}.png`, name: a[1] + (stage > 1 ? ' ' + ['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][Math.min(stage, 10)] : ''), stage };
 }
@@ -2779,6 +2789,7 @@ function viewBoss(c) {
   const art = bossArt(c), hp = Math.round(b.hp * 100), weak = !b.defeated && b.pts === 0;
   const msg = b.defeated ? 'Derrotado. Campaña superada.'
     : weak ? 'Está sin vida: remátalo completando el último nivel.'
+    : bossFinite(c) ? `Se hace más fuerte a medida que avanzas: fase ${art.stage} de 4. Cada misión le quita lo que vale.`
     : art.stage > 1 ? `Ha evolucionado: fase ${art.stage}. ` + (c.tracker === 'body' ? 'Cada entreno le pega el doble de su XP.' : 'Cada misión le quita lo que vale.')
     : c.tracker === 'body' ? 'Cada entreno le pega el doble de su XP, y cada misión lo que vale.' : 'Cada misión le quita lo que vale: las grandes pegan más.';
   return html`<section class="cboss ${b.defeated ? 'dead' : ''} ${art.stage > 1 ? 'evo' : ''} ${weak ? 'weak' : ''} ${ui.bossHit === c.id ? 'hit' : ''}">
@@ -2786,7 +2797,7 @@ function viewBoss(c) {
     <div class="cb-txt"><span class="label">${/jefe/i.test(b.level.name) ? 'Jefe final' : 'Jefe final · ' + esc(b.level.name)}${art.stage > 1 ? ` · fase ${art.stage}` : ''}</span><b class="cb-name">${art.name}</b>
       <div class="cb-hp" role="meter" aria-valuenow="${b.pts}" aria-valuemin="0" aria-valuemax="${b.max}" aria-label="Vida del jefe"><i style="width:${hp}%"></i><b class="num">${b.defeated ? 'KO' : `${b.pts}/${b.max}`}</b></div>
       <small>${msg}</small>${when(!b.defeated && b.target, `<small class="cb-goal">Para tumbarlo: <b>${esc(b.target)}</b></small>`)}
-      ${when(b.defeated && evolveLevels(c), `<button class="btn ${ui.armed === 'evo:' + c.id ? 'primary' : 'dark'} cb-evo" data-act="campEvolve">${ui.armed === 'evo:' + c.id ? '¿Seguro? Empieza la fase ' + (art.stage + 1) : '🔥 Hacerlo evolucionar'}</button><small class="hint">Vuelve más fuerte con objetivos más difíciles. Tu XP y lo que ya hiciste se quedan.</small>`)}</div></section>`;
+      ${when(b.defeated && !bossFinite(c), `<button class="btn ${ui.armed === 'evo:' + c.id ? 'primary' : 'dark'} cb-evo" data-act="campEvolve">${ui.armed === 'evo:' + c.id ? '¿Seguro? Empieza la fase ' + (art.stage + 1) : '🔥 Hacerlo evolucionar'}</button><small class="hint">Vuelve más fuerte con objetivos más difíciles. Tu XP y lo que ya hiciste se quedan.</small>`)}</div></section>`;
 }
 function viewShop() {
   const have = coins(), recent = S.purchases.slice(-6).reverse();
@@ -3052,9 +3063,10 @@ function confirmTwice(id, change) {
 const repaint = fn => (...args) => { fn(...args); render(); };
 /** Cambia una misión y, si le quita vida al jefe de su campaña, lo enseña. */
 function hitBoss(el, change) {
-  const { c } = findMission(el), before = boss(c);
+  const { c } = findMission(el), before = boss(c), st0 = bossStage(c);
   update(change);
-  const after = boss(c);
+  const after = boss(c), st1 = bossStage(c);
+  if (st1 > st0 && !(after && after.defeated)) setTimeout(() => toast(`😈 ¡${bossArt(c).name} se ha hecho más fuerte! Fase ${st1} de 4`), 2600);
   if (c.tracker === 'body' || !before || !after || after.defeated || after.pts >= before.pts) return;   // Físico lo avisa update()
   ui.bossHit = c.id; render();
   setTimeout(() => toast(`💥 −${before.pts - after.pts} a ${bossArt(c).name}`), 1900);
@@ -3275,7 +3287,7 @@ const actions = {
   panelReset: () => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) delete c.panels; }, { reward: false }),
   campEvolve: () => {
     const c = S.campaigns.find(x => x.id === ui.view), id = 'evo:' + (c && c.id);
-    if (!c) return;
+    if (!c || bossFinite(c)) return;
     if (ui.armed !== id) { ui.armed = id; render(); return; }
     ui.armed = null;
     const next = evolveLevels(c); if (!next) return;
