@@ -1526,3 +1526,18 @@ img[src$="cofre.png"],img[src$="cofre-abierto.png"]{image-rendering:auto}
 .goal-opt[aria-pressed="true"]{border-color:var(--butter);background:color-mix(in srgb,var(--butter) 14%,transparent)}
 .goal-panel .hint{margin-top:6px}
 .m-link{display:block;opacity:.65;font-size:11px;margin-top:2px}
+/* Campañas dobles y hucha */
+.coop-pill{margin-top:6px;display:inline-flex}
+.coop-inv{display:grid;gap:6px;border:1.5px solid var(--butter)}
+.coop-inv small{opacity:.75}
+.coop-with{margin-bottom:6px}
+.bank h3{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bank-big{display:flex;align-items:baseline;gap:8px;margin:4px 0 6px}
+.bank-big b{font-size:28px}
+.bank-big small{opacity:.7}
+.bank .inrow{display:flex;gap:6px;margin-top:10px}
+.bank .inrow input{flex:1;min-width:0}
+.bank-list{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.bank-list li{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.bank-list small{opacity:.65}
+.bank .lnk{background:none;border:0;color:inherit;text-decoration:underline;padding:0;font:inherit;cursor:pointer}

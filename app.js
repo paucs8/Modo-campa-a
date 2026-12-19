@@ -32,6 +32,7 @@ const ICONS = {
   case: svg('<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5h6v2M3 13h18"/>'),
   code: svg('<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>'),
   heart: svg('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+  house: svg('<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>'),
   camera: svg('<rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/>'),
 };
 const GLYPH = {
@@ -222,11 +223,21 @@ function defaultCampaigns() {
 }
 // Campañas ya montadas para elegir (además de Físico y Carnet)
 const TEMPLATES = [
-  { key: 'ahorro', emoji: '💰', name: 'Ahorrar', sub: 'Juntar dinero para algo que quieres', icon: 'money', color: 'lime', levels: () => [
-    level('Primeros pasos', [mission('Decidir para qué ahorro y cuánto', 20), count('Apuntar todos los gastos (días)', 40, 7), mission('Separar el ahorro en una cuenta o hucha aparte', 30)]),
-    level('Constancia', [count('Semanas ahorrando algo', 60, 4), mission('Quitar una suscripción que no uso', 30), mission('Llegar al 25% del objetivo', 50)]),
-    level('Media partida', [mission('Llegar al 50% del objetivo', 80), count('Días sin compras por impulso', 60, 30)]),
-    level('Jefe final', [mission('Llegar al objetivo', 200), mission('Darme un capricho pequeño por conseguirlo', 30)]) ] },
+  { key: 'ahorro', emoji: '💰', name: 'Ahorrar', sub: 'Juntar dinero para algo que quieres', icon: 'money', color: 'lime', bank: true, levels: () => [
+    level('Primeros pasos', [auto('Poner en la hucha para qué ahorro y cuánto', 20, 'savegoal'), count('Apuntar todos los gastos (días)', 40, 7), mission('Separar el ahorro en una cuenta aparte', 30)]),
+    level('Constancia', [count('Semanas ahorrando algo', 60, 4), mission('Quitar una suscripción que no uso', 30), auto('Llegar al 25% del objetivo', 50, 'save', { pct: 0.25 })]),
+    level('Media partida', [auto('Llegar al 50% del objetivo', 80, 'save', { pct: 0.5 }), count('Días sin compras por impulso', 60, 30)]),
+    level('Jefe final', [auto('Llegar al objetivo', 200, 'save', { pct: 1 }), mission('Darme un capricho pequeño por conseguirlo', 30)]) ] },
+  { key: 'casa', emoji: '🏠', name: 'Comprar una casa', sub: 'Ahorrar la entrada, las ayudas y encontrarla', icon: 'house', color: 'orange', bank: true, levels: () => [
+    level('Plan', [mission('Decidir zona y presupuesto máximo', 30), mission('Simular la hipoteca en un banco', 30), auto('Poner en la hucha cuánto hay que ahorrar', 15, 'savegoal')]),
+    level('Ahorro', [auto('Llegar al 25% del ahorro', 60, 'save', { pct: 0.25 }), count('Meses ahorrando algo', 60, 6), mission('Comprobar si cumplimos para el aval ICO (edad, ingresos, primera vivienda)', 30)]),
+    level('Búsqueda', [auto('Llegar al 50% del ahorro', 60, 'save', { pct: 0.5 }), count('Pisos visitados', 60, 10), mission('Pedir la hipoteca (con aval ICO si cumplimos)', 60)]),
+    level('Jefe final', [auto('Llegar al 100% del ahorro', 60, 'save', { pct: 1 }), mission('Hacer una oferta y que la acepten', 60), mission('Firmar y recoger las llaves', 150)]) ] },
+  { key: 'clientes', emoji: '💼', name: 'Captar clientes', sub: 'De la lista de contactos a cerrar trabajos', icon: 'case', color: 'blue', levels: () => [
+    level('Preparación', [mission('Definir qué ofrezco y a quién', 30), mission('Portfolio o web al día', 60), mission('Lista de 30 posibles clientes', 30)]),
+    level('Contacto', [count('Mensajes o emails enviados', 60, 30), count('Publicaciones enseñando trabajo', 40, 8), count('Llamadas o reuniones', 60, 5)]),
+    level('Propuestas', [count('Presupuestos enviados', 60, 5), mission('Primer cliente nuevo cerrado', 60)]),
+    level('Jefe final', [count('Clientes nuevos cerrados', 150, 5), mission('Conseguir una recomendación o reseña', 30)]) ] },
   { key: 'examen', emoji: '📚', name: 'Aprobar un examen', sub: 'Del temario al aprobado', icon: 'book', color: 'blue', levels: () => [
     level('Organización', [mission('Apuntar la fecha del examen', 10), mission('Reunir todos los apuntes', 20), mission('Hacer un calendario de estudio', 30)]),
     level('Estudio', [count('Sesiones de 45 minutos', 200, 20), mission('Resumen de cada tema', 50), count('Repasos de temas', 50, 10)]),
@@ -343,7 +354,7 @@ const isRunSession = se => se.qtype === 'correr' || /correr|running|carrera|trot
 const DAY_CHECKS = { leer: { q: '¿Has leído hoy?', past: '¿Leíste', yes: 'Hoy has leído', match: /^Días leyendo/i, emoji: '📖' } };
 const dayCheckOf = c => DAY_CHECKS[c.tpl] || (/^leer más$/i.test(c.name || '') ? DAY_CHECKS.leer : null);
 const dayCheckStreak = c => { const set = new Set(c.checkDays || []); let d = set.has(today()) ? today() : addDays(today(), -1), n = 0; while (set.has(d)) { n++; d = addDays(d, -1); } return n; };
-const fromTemplate = (t, g) => { const goal = goalOf(t.key, g); return { id: uid(), tpl: t.key, name: t.name, icon: t.icon, color: t.color, sub: goal ? goal.sub : t.sub, levels: goal ? goal.levels() : t.levels(), goal: goal ? goal.key : undefined }; };
+const fromTemplate = (t, g) => { const goal = goalOf(t.key, g); return { id: uid(), tpl: t.key, name: t.name, icon: t.icon, color: t.color, sub: goal ? goal.sub : t.sub, levels: goal ? goal.levels() : t.levels(), goal: goal ? goal.key : undefined, bank: t.bank ? { goal: null, entries: [] } : undefined }; };
 function defaultRoutines() {
   return [
     { id: uid(), name: 'En casa', exercises: [exercise('Flexiones', 3, 8, 15, 'reps'), exercise('Sentadillas', 3, 15, 25, 'reps'), exercise('Fondos en silla', 3, 8, 15, 'reps'), exercise('Plancha', 3, 0, 0, 'seg')] },
@@ -523,6 +534,10 @@ function totalRecords() {
   return n;
 }
 
+// Hucha de una campaña (ahorro, casa): aportaciones de cada uno y lo que falta
+const campOfMission = m => S.campaigns.find(c => c.levels.some(l => l.missions.includes(m)));
+const bankTotal = c => Math.round((c.bank ? c.bank.entries : []).filter(e => !e.del).reduce((a, e) => a + (+e.amt || 0), 0));
+const euros = n => Math.round(n).toLocaleString('es-ES') + ' €';
 // Misiones automáticas: valor actual de cada contador
 const COUNTERS = { train: () => S.train.length, prs: totalRecords, dance: () => S.sessions.filter(isDanceSession).length, run: () => S.sessions.filter(isRunSession).length };
 function autoProgress(m) {
@@ -531,6 +546,8 @@ function autoProgress(m) {
     case 'wstart': return w.start != null ? 1 : 0;
     case 'wgoal': return w.goal != null ? 1 : 0;
     case 'wloss': return w.start == null || cur == null ? 0 : clamp((w.start - cur) / m.kg);
+    case 'savegoal': { const c = campOfMission(m); return c && c.bank && c.bank.goal ? 1 : 0; }
+    case 'save': { const c = campOfMission(m); return c && c.bank && c.bank.goal ? clamp(bankTotal(c) / (c.bank.goal * (m.pct || 1))) : 0; }
     case 'wreach': return w.start == null || w.goal == null || cur == null || w.start <= w.goal ? 0 : clamp((w.start - cur) / (w.start - w.goal));
     default: return COUNTERS[m.auto] ? clamp(autoDone(m) / autoGoal(m)) : 0;
   }
@@ -1005,6 +1022,113 @@ function useShields() {
   setTimeout(() => toast(`🛡️ ${gap.length === 1 ? 'Un escudo ha salvado' : gap.length + ' escudos han salvado'} tu racha de ${kept} ${kept === 1 ? 'día' : 'días'}`), 900);
 }
 
+/* ---------- Campañas dobles: una campaña entre dos, con las mismas misiones y el mismo jefe ---------- */
+// Cada uno guarda su copia (para la XP, que se llevan los dos) y se sincroniza con la tabla shared_campaigns,
+// que solo pueden leer sus dos miembros. Al juntar copias gana lo último que se tocó de cada misión.
+const LOCAL_KEYS = ['shared', 'panels', 'paused', 'checkDays'];
+const sharedPayload = c => { const o = {}; Object.keys(c).forEach(k => { if (!LOCAL_KEYS.includes(k)) o[k] = c[k]; }); return JSON.parse(JSON.stringify(o)); };
+function mergeShared(a, b) {
+  if (!b || !b.levels) return a;
+  const base = (b.structAt || 0) > (a.structAt || 0) ? b : a, other = base === a ? b : a;
+  const om = new Map(other.levels.flatMap(l => l.missions).map(m => [m.id, m]));
+  const out = Object.assign({}, base, { levels: base.levels.map(l => Object.assign({}, l, { missions: l.missions.map(m => { const o = om.get(m.id); return o && (o.at || 0) > (m.at || 0) ? o : m; }) })) });
+  if (a.bank || b.bank) {
+    const ba = a.bank || { entries: [] }, bb = b.bank || { entries: [] }, ents = new Map();
+    [...ba.entries, ...bb.entries].forEach(e => { const k = ents.get(e.id); if (!k || (e.at || 0) > (k.at || 0)) ents.set(e.id, e); });
+    const g = (bb.goalAt || 0) > (ba.goalAt || 0) ? bb : ba;
+    out.bank = { goal: g.goal || ba.goal || bb.goal || null, goalAt: g.goalAt || 0, entries: [...ents.values()].sort((x, y) => (x.at || 0) - (y.at || 0)) };
+  }
+  return JSON.parse(JSON.stringify(out));
+}
+function applySharedLocal(c, data) {
+  const keep = {}; LOCAL_KEYS.forEach(k => { if (c[k] !== undefined) keep[k] = c[k]; });
+  Object.keys(c).forEach(k => delete c[k]);
+  Object.assign(c, data, keep);
+}
+const sharedSig = c => JSON.stringify([c.name, c.color, c.icon, c.goal, (c.past || []).length, c.levels.map(l => [l.id, l.name, l.missions.map(m => [m.id, m.name, m.target, m.xp])])]);
+const sharedSnap = () => new Map(S.campaigns.filter(c => c.shared).map(c => [c.id, { s: sharedSig(c), b: JSON.stringify(c.bank || null), m: new Map(c.levels.flatMap(l => l.missions).map(m => [m.id, JSON.stringify(m)])) }]));
+/** Tras un cambio mío: marca qué misiones he tocado y lo sube. */
+function stampShared(snap) {
+  const now = Date.now();
+  S.campaigns.forEach(c => {
+    const b = c.shared && snap.get(c.id); if (!b) return;
+    let dirty = false;
+    c.levels.forEach(l => l.missions.forEach(m => { if (b.m.get(m.id) !== JSON.stringify(m)) { m.at = now; dirty = true; } }));
+    if (sharedSig(c) !== b.s) { c.structAt = now; dirty = true; }
+    if (JSON.stringify(c.bank || null) !== b.b) dirty = true;
+    if (dirty) queuePush(c.id);
+  });
+}
+const pushTimers = {};
+function queuePush(id) { clearTimeout(pushTimers[id]); pushTimers[id] = setTimeout(() => pushShared(id), 700); }
+async function pushShared(id) {
+  const c = S.campaigns.find(x => x.id === id);
+  if (!c || !c.shared || !cloud.user || !cloud.client) return;
+  const { data: row, error } = await cloud.client.from('shared_campaigns').select('data').eq('id', c.shared.id).maybeSingle();
+  if (error || !row) return;
+  const merged = mergeShared(sharedPayload(c), row.data);
+  applySharedLocal(c, merged); persist();
+  await cloud.client.from('shared_campaigns').update({ data: merged, updated_at: new Date().toISOString() }).eq('id', c.shared.id);
+}
+async function loadShared() {
+  if (!cloud.user) return;
+  const { data, error } = await cloud.client.from('shared_campaigns').select('*').order('created_at');
+  if (error) { ui.sharedState = missingTable(error) ? 'missing' : 'error'; return; }
+  ui.sharedState = 'ok';
+  const me = cloud.user.id, rows = data || [];
+  let changed = false;
+  ui.coopInvites = rows.filter(r => r.status === 'pending' && r.created_by !== me);
+  rows.forEach(r => {
+    if (r.status === 'pending' && r.created_by !== me) return;
+    const other = (r.members || []).find(x => x !== me), withName = (r.names || {})[other] || 'tu compi';
+    let local = S.campaigns.find(c => c.shared && c.shared.id === r.id);
+    if (r.status === 'declined') {   // no se ha unido: te la quedas tú sola
+      if (local) { toast(`${withName} no se ha unido a «${local.name}». Sigue siendo tuya`); delete local.shared; changed = true; cloud.client.from('shared_campaigns').delete().eq('id', r.id).then(() => {}); }
+      return;
+    }
+    if (!local) { S.campaigns.push(Object.assign(JSON.parse(JSON.stringify(r.data)), { shared: { id: r.id, with: other, withName, status: r.status } })); changed = true; return; }
+    const before = JSON.stringify(sharedPayload(local)), doneBefore = local.levels.flatMap(l => l.missions).filter(isDone).length;
+    if (local.shared.status !== r.status) { if (r.status === 'active' && r.created_by === me) setTimeout(() => toast(`🤝 ${withName} se ha unido a «${local.name}»`), 600); local.shared.status = r.status; changed = true; }
+    local.shared.withName = withName;
+    const merged = mergeShared(sharedPayload(local), r.data);
+    if (JSON.stringify(merged) !== before) {
+      applySharedLocal(local, merged); changed = true;
+      if (local.levels.flatMap(l => l.missions).filter(isDone).length > doneBefore) setTimeout(() => toast(`🤝 ${withName} ha avanzado en «${local.name}»`), 800);
+    }
+    if (JSON.stringify(merged) !== JSON.stringify(r.data)) queuePush(local.id);   // yo tenía algo que el otro no
+  });
+  // Si el otro dejó la campaña (ya no existe), te la quedas tú sola
+  S.campaigns.forEach(c => { if (c.shared && c.shared.status === 'active' && !rows.some(r => r.id === c.shared.id)) { toast(`${c.shared.withName} ha dejado «${c.name}». Sigue siendo tuya`); delete c.shared; changed = true; } });
+  if (changed) persist();
+  if (!isTyping()) render();
+}
+let sharedTimer = null;
+function listenShared() {
+  if (cloud.sharedChannel) cloud.client.removeChannel(cloud.sharedChannel);
+  cloud.sharedChannel = cloud.client.channel('shared')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'shared_campaigns' }, () => { clearTimeout(sharedTimer); sharedTimer = setTimeout(loadShared, 500); })
+    .subscribe();
+}
+/** Crea la campaña doble y le llega la invitación al otro (hasta que acepta, solo la ves tú). */
+async function startShared(c, partnerId) {
+  const r = (ui.ranking || []).find(x => x.user_id === partnerId);
+  if (!r || !cloud.user) return;
+  const id = (crypto.randomUUID && crypto.randomUUID()) || ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, x => (x ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> x / 4).toString(16));
+  c.id = 'sh_' + id; c.structAt = Date.now();
+  const { error } = await cloud.client.from('shared_campaigns').insert({ id, members: [cloud.user.id, r.user_id], names: { [cloud.user.id]: S.name || 'Yo', [r.user_id]: r.name }, data: JSON.parse(JSON.stringify(c)), created_by: cloud.user.id, status: 'pending' });
+  if (error) { toast(missingTable(error) ? 'Falta preparar las campañas dobles en Supabase' : 'No se pudo crear la campaña doble'); return; }
+  Object.assign(ui, { coopWith: null, addingCampaign: false, view: c.id, editing: false });
+  update(s => s.campaigns.push(Object.assign(c, { shared: { id, with: r.user_id, withName: r.name, status: 'pending' } })), { reward: false });
+  notify(r.user_id, 'invite', '🤝 Campaña doble', `${S.name} te invita a «${c.name}» juntos`);
+  scrollTop0(); toast(`🤝 Invitación enviada a ${r.name}`);
+}
+function viewCoopInvites() {
+  const list = ui.coopInvites || [];
+  if (!list.length) return '';
+  return list.map(r => { const from = (r.names || {})[r.created_by] || 'Alguien';
+    return html`<section class="panel coop-inv"><b>🤝 ${esc(from)} te invita a una campaña doble</b><small>«${esc(r.data.name)}»: mismas misiones y mismo jefe para los dos. La XP os la lleváis los dos.</small>
+      <div class="edit-row"><button class="btn primary" data-act="coopAccept" data-id="${r.id}">Unirme</button><button class="btn ghost" data-act="coopDecline" data-id="${r.id}">No, gracias</button></div></section>`; }).join('');
+}
 /* ---------- Duelos 1 contra 1: una semana, quien más XP o más entrenos, con monedas en juego ---------- */
 const DUEL_METRIC = { xp: { name: 'Más XP', desc: 'más XP', unit: 'XP' }, entrenos: { name: 'Más días entrenados', desc: 'más días entrenados', unit: 'entrenos' } };
 const DUEL_STAKES = [0, 50, 100, 200];
@@ -1195,6 +1319,7 @@ function announceProgress(levelsBefore, xpBefore) {
     const [cid, lid] = k.split(':'), c = S.campaigns.find(x => x.id === cid), l = c && c.levels.find(x => x.id === lid);
     if (!l) return;
     const b = boss(c), last = c.levels[c.levels.length - 1] === l;
+    if (c.shared) { const w = c.shared.withName; postFeed(b && b.level === l ? 'boss' : last ? 'campaign' : 'level', b && b.level === l ? `y ${w} han derrotado al jefe de ${c.name}` : `y ${w} han superado «${l.name}» en ${c.name}`, 'sh:' + k); return; }
     if (b && b.level === l) postFeed('boss', `ha derrotado al jefe de ${c.name}${b.target ? ': ' + b.target : ''}`, 'boss:' + k);
     else if (last) postFeed('campaign', `ha completado la campaña ${c.name}`, 'camp:' + k);
     else postFeed('level', `ha superado «${l.name}» en ${c.name}`, 'lvl:' + k);
@@ -1343,6 +1468,7 @@ async function startSync(user, { fresh = false } = {}) {
   listenRanking();
   listenFeed(); loadFeed();
   listenDuels(); loadDuels();
+  listenShared(); loadShared();
   listenVouchers(); loadVouchers();
   useShields();
   listenNudges();
@@ -1370,7 +1496,7 @@ async function initCloud() {
     if (event === 'SIGNED_IN' && session && (!cloud.user || cloud.user.id !== session.user.id)) startSync(session.user, { fresh: true });
     if (event === 'SIGNED_OUT') stopSync();
   });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { pull(); loadRanking(); checkAvatar(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { pull().then(loadShared, loadShared); loadRanking(); checkAvatar(); } });
   window.addEventListener('online', () => pull());
 }
 document.addEventListener('focusout', () => setTimeout(() => {
@@ -1380,8 +1506,9 @@ document.addEventListener('focusout', () => setTimeout(() => {
 /** Única puerta para cambiar datos: aplica el cambio, guarda, repinta y premia. */
 function update(change, { reward = true } = {}) {
   const before = totalXP(), readyBefore = chestReady(), levelsBefore = clearedLevels(), weekBefore = weekXP();
-  const body = S.campaigns.find(c => c.tracker === 'body'), hpBefore = body ? bossPts(body) : null;
+  const body = S.campaigns.find(c => c.tracker === 'body'), hpBefore = body ? bossPts(body) : null, snap = sharedSnap();
   change(S);
+  stampShared(snap);
   const hpAfter = body ? bossPts(body) : null;
   if (hpBefore != null && hpAfter != null && hpAfter < hpBefore) {
     ui.bossHit = body.id; setTimeout(() => { ui.bossHit = null; render(); }, 700);
@@ -2084,7 +2211,7 @@ function viewWeek() {
 function viewCampaignCard(c) {
   const li = currentLevelIndex(c), l = c.levels[li], next = l && l.missions.find(m => !isDone(m)), p = campaignProgress(c);
   return html`<button class="cc" style="background:${colorVar(c)}" data-act="open" data-id="${c.id}"><span class="ico">${ICONS[c.icon] || ICONS.star}</span>
-    <span class="lv">${c.paused ? '⏸ En espera · ' : ''}Nivel ${li + 1}${l ? ' · ' + esc(l.name) : ''}</span><b>${esc(c.name)}</b>
+    <span class="lv">${c.shared ? `🤝 ${esc(c.shared.withName)} · ` : ''}${c.paused ? '⏸ En espera · ' : ''}Nivel ${li + 1}${l ? ' · ' + esc(l.name) : ''}</span><b>${esc(c.name)}</b>
     ${next ? `<span class="next">Siguiente: ${esc(next.name)}</span>` : when(p >= 1, '<span class="next">Campaña completada</span>')}
     <span class="big num">${pct(p)}%</span>${bar(p)}</button>`;
 }
@@ -2099,6 +2226,18 @@ function viewInventory() {
       : `<div class="item locked" title="Puede salirte al subir de nivel">${inner}</div>`;
   })}</div><p class="hint inv-hint">Cada nivel nuevo eliges un objeto. Toca los tuyos para enseñarlos junto a tu personaje u ocultarlos (hasta ${SHOW_MAX} a la vez).</p></section>`;
 }
+/** Hucha: cuánto lleváis y quién ha puesto qué. En una campaña doble la veis los dos. */
+function viewBank(c) {
+  const b = c.bank, total = bankTotal(c), list = b.entries.filter(e => !e.del).slice(-6).reverse(), me = cloud.user && cloud.user.id;
+  if (!b.goal || ui.bankGoal === c.id) return html`<section class="panel bank"><h3>Hucha</h3>
+    <p class="hint">${c.tpl === 'casa' ? '¿Cuánto necesitáis juntar? Entrada y gastos de compra (notaría, impuestos…).' : '¿Cuánto quieres juntar?'}</p>
+    <div class="inrow"><input id="bank-goal" type="number" inputmode="numeric" min="1" placeholder="Ej: 40000" value="${b.goal || ''}" aria-label="Objetivo en euros"><button class="btn primary" data-act="bankGoal">Guardar</button></div></section>`;
+  const p = clamp(total / b.goal);
+  return html`<section class="panel bank"><h3>Hucha <button class="btn ghost sm" data-act="bankEditGoal">Cambiar objetivo</button></h3>
+    <div class="bank-big"><b class="num">${euros(total)}</b><small>de ${euros(b.goal)} · ${pct(p)}%</small></div>${bar(p)}
+    <div class="inrow"><input id="bank-amt" type="number" inputmode="decimal" placeholder="Cantidad en €" aria-label="Cantidad"><button class="btn primary" data-act="bankAdd">＋ Añadir</button><button class="btn ghost" data-act="bankAdd" data-neg="1">Sacar</button></div>
+    ${list.length ? `<ul class="bank-list">${list.map(e => `<li><span>${e.amt < 0 ? '↘' : '↗'} <b class="num">${euros(Math.abs(e.amt))}</b> · ${esc(e.who === me || !c.shared ? 'Tú' : e.name || '')}</span><small>${new Date(e.d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${e.who === me || !c.shared ? ` · <button class="lnk" data-act="bankDel" data-id="${e.id}">${ui.armed === 'bank:' + e.id ? '¿Quitar?' : 'quitar'}</button>` : ''}</small></li>`).join('')}</ul>` : '<p class="hint">Apunta lo que vais metiendo y aquí veréis cómo crece.</p>'}</section>`;
+}
 function viewGoalPick(tpl, cur, title, camp) {
   return `<div class="goal-pick">${title ? `<b class="goal-q">${title}</b>` : ''}${TEMPLATE_GOALS[tpl].map(g => `<button class="goal-opt" data-act="${camp ? 'setGoal' : 'addTemplate'}" data-k="${tpl}" data-g="${g.key}" aria-pressed="${g.key === cur}"><b>${g.label}${camp && ui.armed === 'goal:' + g.key ? ' · ¿Cambiar?' : ''}</b><small>${g.sub}</small></button>`).join('')}</div>`;
 }
@@ -2109,10 +2248,12 @@ function viewGoal(c) {
     ${viewGoalPick(c.tpl, c.goal, '', true)}<p class="hint">Lo que ya llevas hecho se guarda: lo que encaja sigue contando y el resto conserva su XP.</p></section>`;
 }
 function viewNewCampaign() {
-  const have = new Set(S.campaigns.map(c => c.tpl || c.id));
+  const have = ui.coopWith ? new Set(['fisico']) : new Set(S.campaigns.map(c => c.tpl || c.id));   // doble: puedes repetir una que ya tienes sola
   const base = defaultCampaigns().filter(c => !have.has(c.id)).map(c => ({ key: c.id, emoji: c.id === 'carnet' ? '🚗' : '💪', name: c.name, sub: c.sub, levels: () => c.levels, base: true }));
   const list = [...base, ...TEMPLATES.filter(t => !have.has(t.key))];
+  const mates = cloud.user && ui.sharedState !== 'missing' ? (ui.ranking || []).filter(r => r.user_id !== cloud.user.id) : [];
   return html`<section class="panel new-camp"><h3>Nueva campaña</h3>
+    ${mates.length ? `<span class="label">¿Con quién?</span><div class="chips coop-with"><button class="chip-btn" data-act="coopWith" aria-pressed="${!ui.coopWith}">Solo yo</button>${mates.map(r => `<button class="chip-btn" data-act="coopWith" data-k="${r.user_id}" aria-pressed="${ui.coopWith === r.user_id}">🤝 ${esc(r.name)}</button>`).join('')}</div>${ui.coopWith ? '<p class="hint">Campaña doble: las mismas misiones y el mismo jefe para los dos, y la XP para los dos. Le llega una invitación.</p>' : ''}` : ''}
     ${list.length ? html`<span class="label">Elige una ya montada</span><ul class="tpl-list">${list.map(t => `<li><button class="tpl" data-act="addTemplate" data-k="${t.key}" aria-expanded="${ui.goalFor === t.key}"><span class="tpl-e">${t.emoji}</span><span class="txt"><b>${esc(t.name)}</b><small>${TEMPLATE_GOALS[t.key] ? 'Eliges qué quieres conseguir' : esc(t.sub)} · ${t.levels().length} niveles</small></span><span class="tpl-add">${GLYPH.plus}</span></button>${ui.goalFor === t.key ? viewGoalPick(t.key, null, '¿Qué quieres conseguir?') : ''}</li>`).join('')}</ul>` : ''}
     <span class="label">O créala desde cero</span>
     <input id="nc-name" placeholder="Ej: Ahorrar 3.000 €" maxlength="40">
@@ -2161,7 +2302,7 @@ function viewHome() {
       : '<button class="btn ghost sm home-sort" data-act="sortHome">↕ Ordenar el inicio</button>');
 }
 function viewCampaignsHome() {
-  return html`<section class="stack"><h2 class="sec-t spread-t">Tus campañas${when(S.campaigns.length > 1, `<button class="btn ghost sm" data-act="sortCamps">${ui.sortCamps ? 'Listo' : 'Ordenar'}</button>`)}</h2>
+  return html`${viewCoopInvites()}<section class="stack"><h2 class="sec-t spread-t">Tus campañas${when(S.campaigns.length > 1, `<button class="btn ghost sm" data-act="sortCamps">${ui.sortCamps ? 'Listo' : 'Ordenar'}</button>`)}</h2>
     ${ui.sortCamps ? `<ol class="porder-list">${S.campaigns.map((c, i) => `<li><span class="dot" style="background:${colorVar(c)}">${ICONS[c.icon] || ICONS.star}</span><span class="nm">${esc(c.name)}</span><span class="pbtns"><button class="icon-b" data-act="campMove" data-id="${c.id}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir ${esc(c.name)}">↑</button><button class="icon-b" data-act="campMove" data-id="${c.id}" data-d="1" ${i < S.campaigns.length - 1 ? '' : 'disabled'} aria-label="Bajar ${esc(c.name)}">↓</button></span></li>`).join('')}</ol><p class="hint">Este orden es el de aquí y el de la barra de abajo.</p>`
     : `<div class="grid">${S.campaigns.map(viewCampaignCard).join('')}
     <button class="cc add" data-act="toggleNewCampaign">${GLYPH.plus}Nueva campaña</button></div>`}</section>${when(ui.addingCampaign, viewNewCampaign())}`;
@@ -2774,6 +2915,8 @@ function viewMission(c, l, m) {
     control = '<span class="auto">auto</span>';
     if (COUNTERS[m.auto]) { title += `: ${autoGoal(m)}`; detail = `<small class="num">${Math.min(autoDone(m), autoGoal(m))}/${autoGoal(m)}</small>` + bar(p, 'mbar') + (m.linked ? `<small class="m-link">Se suma solo al apuntar un entreno de ${m.auto === 'dance' ? 'baile' : 'correr'}</small>` : ''); }
     else if (m.auto === 'wloss' || m.auto === 'wreach') detail = `<small class="num">${pct(p)}%</small>` + bar(p, 'mbar');
+    else if (m.auto === 'save') { const c2 = campOfMission(m); detail = c2 && c2.bank && c2.bank.goal ? `<small class="num">${euros(Math.min(bankTotal(c2), c2.bank.goal * (m.pct || 1)))} de ${euros(c2.bank.goal * (m.pct || 1))}</small>` + bar(p, 'mbar') : '<small class="m-link">Pon el objetivo en la hucha</small>'; }
+    else if (m.auto === 'savegoal') detail = '<small class="m-link">Se marca sola al poner el objetivo en la hucha</small>';
   }
   const box = !m.type || m.type === 'check'
     ? `<button class="check" data-act="toggleMission" aria-pressed="${done}" aria-label="Marcar ${esc(m.name)}">${GLYPH.check}</button>`
@@ -2828,7 +2971,7 @@ function viewMap(c) {
 const BOSS_ART = {
   carnet: ['carnet', 'El Diablillo del Volante'], fisico: ['fisico', 'El Ogro Vago'], ahorro: ['ahorro', 'El Sapo Tacaño'], examen: ['libro', 'El Búho Sabihondo'],
   leer: ['libro', 'El Búho Sabihondo'], movil: ['movil', 'El Fantasma de la Pantalla'], baile: ['baile', 'El Espíritu Llama'], correr: ['correr', 'El Espíritu del Viento'],
-  idioma: ['idioma', 'El Charlatán'], skate: ['skate', 'El Trasgo'], fumar: ['humo', 'El Diablo de Humo'], cocina: ['cocina', 'El Fueguito'],
+  idioma: ['idioma', 'El Charlatán'], casa: ['golem', 'El Gólem del Alquiler'], clientes: ['dragon', 'El Dragón del Ya Te Diré'], skate: ['skate', 'El Trasgo'], fumar: ['humo', 'El Diablo de Humo'], cocina: ['cocina', 'El Fueguito'],
 };
 const BOSS_WORDS = [[/coche|carnet|conduc/, 'carnet'], [/gym|fisic|muscul|peso|entren/, 'fisico'], [/ahorr|dinero|gasto/, 'ahorro'], [/examen|estudi|leer|libro|lectura|oposic/, 'leer'], [/movil|pantalla|redes/, 'movil'], [/baile|bail|danza/, 'baile'], [/correr|running|carrera|km/, 'correr'], [/idioma|ingles|frances|aleman|italiano|japones/, 'idioma'], [/skate|patin/, 'skate'], [/fumar|humo|tabaco|vape/, 'fumar'], [/cocin|receta|comer/, 'cocina']];
 // Evolución del jefe: al tumbarlo, vuelve más fuerte con los objetivos repetibles más difíciles (el doble).
@@ -2849,7 +2992,7 @@ const bossKey = c => c.tracker === 'body' ? 'fisico' : BOSS_ART[c.id] ? c.id : B
 // Campañas con final (el carnet, un examen…): una vez conseguido no tiene sentido volver a empezar.
 // Ahí el jefe va cambiando de fase mientras avanzas por los niveles. Las infinitas (entrenar, ahorrar, leer…)
 // son las que, al tumbarlo, pueden hacerlo evolucionar con objetivos más difíciles.
-const bossFinite = c => !!(goalOf(c.tpl, c.goal) || {}).finite || ['carnet', 'examen'].includes(bossKey(c)) || /carnet|examen|oposici|aprobar/.test(normTxt(c.name)) || !evolveLevels(c);
+const bossFinite = c => !!(goalOf(c.tpl, c.goal) || {}).finite || c.tpl === 'casa' || ['carnet', 'examen'].includes(bossKey(c)) || /carnet|examen|oposici|aprobar/.test(normTxt(c.name)) || !evolveLevels(c);
 function bossStage(c) {
   if (!bossFinite(c)) return (c.past || []).length + 1;
   const b = boss(c), n = c.levels.length;
@@ -2909,7 +3052,7 @@ function viewCampaign(c) {
   if (inSession) return viewSession();
   return html`<section class="c-hero" style="background:${colorVar(c)}"><span class="ico">${ICONS[c.icon] || ICONS.star}</span>
     <span class="pill">${GLYPH.star}Nivel ${currentLevelIndex(c) + 1} de ${c.levels.length}</span>
-    <h2>${esc(c.name)}</h2>${when(c.sub, `<p>${esc(c.sub)}</p>`)}
+    <h2>${esc(c.name)}</h2>${when(c.sub, `<p>${esc(c.sub)}</p>`)}${c.shared ? `<span class="pill coop-pill">🤝 ${c.shared.status === 'pending' ? `Esperando a que ${esc(c.shared.withName)} acepte` : c.shared.status === 'declined' ? `${esc(c.shared.withName)} no se ha unido` : `Con ${esc(c.shared.withName)}`}</span>` : ''}
     <div class="row"><span class="big num">${pct(p)}%</span>
       <div class="edit-row">${when(ui.editing && S.campaigns.length > 1, `<button class="btn danger on-color" data-act="deleteCampaign">${ui.armed === c.id ? '¿Borrar campaña?' : 'Borrar'}</button>`)}<button class="btn dark" data-act="toggleEditing">${ui.editing ? 'Listo' : 'Editar'}</button></div></div>
     ${bar(p)}${when(ui.editing, `<div class="swatches camp-col" role="radiogroup" aria-label="Color de la campaña"><span class="label">Color</span>${COLORS.map(k => `<button data-act="campColor" data-k="${k}" aria-pressed="${k === c.color}" aria-label="Color ${k}" style="background:var(--${k})"></button>`).join('')}</div>`)}
@@ -2925,11 +3068,12 @@ const PANELS = {
   map: { name: 'Niveles y misiones', view: c => viewMap(c) },
   plan: { name: 'Tu semana (plan)', body: true, view: () => viewPlan() },
   routines: { name: 'Rutinas', body: true, view: () => viewRoutines() },
+  bank: { name: 'Hucha', view: c => viewBank(c), has: c => !!c.bank },
   boss: { name: 'Jefe final', view: c => viewBoss(c), has: c => !!boss(c) },
   weight: { name: 'Peso', body: true, view: () => viewWeight() },
   history: { name: 'Tus entrenos', body: true, view: () => viewTraining() },
 };
-const PANEL_DEFAULT = ['train', 'check', 'plan', 'map', 'routines', 'boss', 'weight', 'history'];
+const PANEL_DEFAULT = ['train', 'check', 'bank', 'plan', 'map', 'routines', 'boss', 'weight', 'history'];
 // En Físico los paneles van en tres pestañas para que no sea un lío
 const FTABS = [['entrenar', 'Entrenar', ['train', 'plan', 'routines']], ['progreso', 'Progreso', ['weight', 'history']], ['misiones', 'Misiones', ['check', 'map', 'boss']]];
 /** Orden de paneles de una campaña: el que guardó, más los nuevos que no conocía, sin los que no aplican. */
@@ -3308,10 +3452,41 @@ const actions = {
     ui.goalFor = null;
     const c = t ? fromTemplate(t, el.dataset.g) : base;
     if (!c) return;
+    if (ui.coopWith) { if (c.tracker === 'body') { toast('Físico va con tus entrenos: esa no puede ser doble'); return; } startShared(JSON.parse(JSON.stringify(c)), ui.coopWith); return; }
     Object.assign(ui, { addingCampaign: false, view: c.id, editing: false });
     update(s => { if (!s.campaigns.some(x => x.id === c.id)) s.campaigns.push(c); }, { reward: false });
     scrollTop0(); toast(`${t ? t.emoji : '✨'} Campaña «${c.name}» lista. ¡A por el nivel 1!`);
   },
+  bankGoal: () => {
+    const c = activeCampaign(), v = Math.round(+document.getElementById('bank-goal').value);
+    if (!c || !c.bank || !(v > 0)) return;
+    ui.bankGoal = null;
+    update(() => { c.bank.goal = v; c.bank.goalAt = Date.now(); });
+  },
+  bankEditGoal: () => { ui.bankGoal = activeCampaign().id; render(); },
+  bankAdd: el => {
+    const c = activeCampaign(), inp = document.getElementById('bank-amt'), v = Math.abs(+String(inp.value).replace(',', '.'));
+    if (!c || !c.bank || !(v > 0)) { inp.focus(); return; }
+    const amt = el.dataset.neg ? -v : v;
+    update(() => c.bank.entries.push({ id: uid(), who: cloud.user ? cloud.user.id : 'yo', name: S.name, amt, d: logDate(), at: Date.now() }));
+    toast(amt > 0 ? `💰 +${euros(amt)} a la hucha` : `Sacados ${euros(-amt)} de la hucha`);
+  },
+  bankDel: el => {
+    const c = activeCampaign(), e = c && c.bank && c.bank.entries.find(x => x.id === el.dataset.id);
+    if (!e) return;
+    if (ui.armed !== 'bank:' + e.id) { ui.armed = 'bank:' + e.id; render(); return; }
+    ui.armed = null;
+    update(() => { e.del = true; e.at = Date.now(); }, { reward: false });
+  },
+  coopWith: el => { ui.coopWith = el.dataset.k || null; render(); },
+  coopAccept: async el => {
+    const { error } = await cloud.client.from('shared_campaigns').update({ status: 'active' }).eq('id', el.dataset.id);
+    if (error) { toast('No se pudo unir'); return; }
+    await loadShared();
+    const c = S.campaigns.find(x => x.shared && x.shared.id === el.dataset.id);
+    if (c) { update(() => {}, { reward: false }); Object.assign(ui, { view: c.id }); render(); toast(`🤝 ¡A por «${c.name}» juntos!`); }
+  },
+  coopDecline: async el => { await cloud.client.from('shared_campaigns').update({ status: 'declined' }).eq('id', el.dataset.id); loadShared(); },
   setGoal: el => {
     const c = S.campaigns.find(x => x.id === ui.view), goal = c && goalOf(c.tpl, el.dataset.g);
     if (!goal || c.goal === goal.key) return;
@@ -3324,6 +3499,7 @@ const actions = {
     const input = document.getElementById('nc-name'), name = input.value.trim();
     if (!name) { input.focus(); return; }
     const c = { id: uid(), name, icon: ui.newIcon, color: ui.newColor, sub: '', levels: [level('Nivel 1', [])] };
+    if (ui.coopWith) { ui.open[c.id + c.levels[0].id] = true; startShared(c, ui.coopWith).then(() => { ui.editing = true; render(); }); return; }
     Object.assign(ui, { addingCampaign: false, view: c.id, editing: true });
     ui.open[c.id + c.levels[0].id] = true;
     update(s => s.campaigns.push(c), { reward: false });
@@ -3333,6 +3509,7 @@ const actions = {
     const c = activeCampaign();
     if (ui.armed !== c.id) { ui.armed = c.id; render(); return; }
     Object.assign(ui, { armed: null, editing: false, view: 'home' });
+    if (c.shared && cloud.user) cloud.client.from('shared_campaigns').delete().eq('id', c.shared.id).then(() => {});
     update(s => { s.campaigns = s.campaigns.filter(x => x !== c); }, { reward: false });
   },
 
@@ -3946,7 +4123,7 @@ document.addEventListener('click', ev => {
   if (!el) return;
   const name = el.dataset.act;
   // Los botones de dos toques (borrar, comprar, canjear) guardan su confirmación
-  if (!/delete/i.test(name) && !name.startsWith('buy') && name !== 'discardSession' && name !== 'campEvolve' && name !== 'setGoal') ui.armed = null;
+  if (!/delete/i.test(name) && !name.startsWith('buy') && name !== 'discardSession' && name !== 'campEvolve' && name !== 'setGoal' && name !== 'bankDel') ui.armed = null;
   if (actions[name]) actions[name](el, ev);
 });
 document.addEventListener('keydown', ev => {
