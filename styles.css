@@ -1495,3 +1495,13 @@ body::before{background:radial-gradient(60% 50% at 25% 10%,var(--glow2),transpar
 .node-boss{width:72px;max-width:none;height:auto;image-rendering:auto;margin:-16px -10px -4px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
 .node-boss.pix{width:46px;margin-top:0;image-rendering:pixelated}
 .node-wrap:has(.is-boss) .node-name.right{margin-left:14px}.node-wrap:has(.is-boss) .node-name.left{margin-right:14px}
+/* Entrenado de un toque */
+.tq-fast{display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;border-radius:20px;background:var(--butter);color:var(--on-acc);text-align:left}
+.tq-fast span:last-child{display:flex;flex-direction:column;gap:2px}
+.tq-fast b{font-size:18px}
+.tq-fast small{font-size:12.5px;font-weight:600;opacity:.72}
+.tq-check{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--on-acc);color:var(--butter);font-size:20px;font-weight:800}
+.tq-main.second{background:var(--surface2);color:var(--ink);padding:12px 16px;font-size:18px}
+.tq-main.second b{font-size:15px}
+.tq-done{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:18px;background:color-mix(in srgb,var(--butter) 14%,var(--surface2));font-weight:700}
+.tq-done span{flex:1}

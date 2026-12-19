@@ -2291,6 +2291,11 @@ function viewSharedRoutine(f) {
   return `<li><div class="tpl shared"><span class="tpl-e" style="background:${esc(colorHex(f.color))};color:#111;font-weight:800">${esc((f.name || '?').charAt(0).toUpperCase())}</span><span class="txt"><b>${esc(r.name)}</b><small>de ${esc(f.name)} · ${(r.ex || []).map(det).join(', ')}</small></span>
     <button class="btn sm ${mine ? '' : 'primary'}" data-act="copyRoutine" data-id="${esc(f.user_id)}" data-k="${f.idx}" ${mine ? 'disabled' : ''}>${mine ? 'La tienes' : 'Copiar'}</button></div></li>`;
 }
+// Marcar como entrenado de un toque (con los minutos e intensidad de la última vez)
+function viewQuickTrained() {
+  const q = S.qmPref || { mins: 45, int: 'media' }, dayName = dayWord(ui.logDay || 0);
+  return `<button class="btn tq-fast" data-act="quickTrained"><span class="tq-check">✓</span><span><b>Entrenado ${dayName}</b><small>Un toque · ${q.mins} min, ${INTENSITY[q.int].label.toLowerCase()}</small></span></button>`;
+}
 function viewQuickMark() {
   const q = ui.qmark, xp = Math.max(2, Math.round(Math.min(120, q.mins) * INTENSITY[q.int].xpm));
   return html`<div class="sheet-bg" data-act="qmClose"></div><section class="sheet qmark" role="dialog" aria-label="Marcar entreno"><div class="sheet-grip"></div>
@@ -2870,9 +2875,10 @@ function viewTrainQuick() {
       ${p.id === 'libre' ? '' : `<div class="edit-row"><button class="btn dark sm" data-act="openLog" data-id="${p.id}">✏️ Ya la he hecho</button>${p.clase ? '' : `<button class="btn ghost sm" data-act="startSession" data-id="${p.id}">${GLYPH.play} Empezar ahora</button>`}</div>`}</div>`
     : `<div class="tq-plan ${p ? 'ok' : 'rest'}"><span class="label">${ui.logDay ? 'Ese día' : 'Hoy'}</span><b>${p ? `${esc(p.name)} ✓ hecho` : 'Toca descanso 😌'}</b></div>`;
   if (p && !pDone && p.id !== 'libre') return html`<section class="panel nofold tq"><p class="tq-status">${status}</p>${planTop}${viewPlanStrip()}
-    <div class="tq-other"><span>¿Otra cosa?</span><button class="btn ghost sm" data-act="openLog">✏️ Apuntar otra</button><button class="btn ghost sm" data-act="openStart">${GLYPH.play} Entrenar otra</button></div></section>`;
+    ${when(!done, viewQuickTrained())}<div class="tq-other"><span>¿Otra cosa?</span><button class="btn ghost sm" data-act="openLog">✏️ Apuntar otra</button><button class="btn ghost sm" data-act="openStart">${GLYPH.play} Entrenar otra</button></div></section>`;
   return html`<section class="panel nofold tq"><p class="tq-status ${done ? 'ok' : ''}">${status}</p>${planTop}${when(hasPlan(), viewPlanStrip())}
-    <button class="btn primary tq-main" data-act="openLog">✏️<span><b>Apuntar entreno</b><small>Lo que ya has hecho: rutina, clase, partido…</small></span></button>
+    ${done ? `<div class="tq-done"><span>✓ ${todays.some(se => se.quick) ? `${todays.find(se => se.quick).mins} min · ${INTENSITY[todays.find(se => se.quick).int || 'media'].label.toLowerCase()}` : 'Entrenado'}</span>${when(todays.some(se => se.quick), '<button class="link-btn" data-act="quickEdit">cambiar</button>')}<button class="link-btn" data-act="toggleTrainedToday">quitar</button></div>` : viewQuickTrained()}
+    <button class="btn ${done ? 'primary' : 'ghost'} tq-main ${done ? '' : 'second'}" data-act="openLog">✏️<span><b>Apuntar entreno</b><small>Con detalle: rutina, clase, series y pesos…</small></span></button>
     ${when(rts.length, `<span class="label">Apuntar rápido</span><div class="tq-chips">${rts.map(r => `<button class="chip-btn" data-act="openLog" data-id="${r.id}">${r.clase ? '🥊 ' : ''}${esc(r.name)}</button>`).join('')}</div>`)}
     <button class="tq-now" data-act="openStart">${GLYPH.play}<span><b>O entrenar ahora</b> · la app te guía serie a serie con descansos</span></button></section>`;
 }
@@ -3242,9 +3248,16 @@ const actions = {
   },
   qmMins: el => { ui.qmark.mins = +el.dataset.k; render(); },
   qmInt: el => { ui.qmark.int = el.dataset.k; render(); },
+  quickTrained: () => {
+    const d = logDate(), q = S.qmPref || { mins: 45, int: 'media' };
+    if (S.train.includes(d)) return;
+    update(s => { s.sessions.push({ id: uid(), d, routine: null, rname: 'Entreno', ex: {}, mins: q.mins, note: '', activity: 'Entreno', int: q.int, quick: true }); s.train.push(d); s.train.sort(); });
+    postFeed('workout', `ha entrenado ${q.mins} min`, 'w:' + d + ':q');
+  },
+  quickEdit: () => { const se = S.sessions.find(x => x.d === logDate() && x.quick); ui.qmark = { mins: se ? se.mins : 45, int: se && se.int || 'media', edit: true }; render(); },
   qmSave: () => {
     const d = logDate(), q = ui.qmark; ui.qmark = null;
-    update(s => { s.sessions.push({ id: uid(), d, routine: null, rname: 'Entreno', ex: {}, mins: q.mins, note: '', activity: 'Entreno', int: q.int, quick: true }); if (!s.train.includes(d)) { s.train.push(d); s.train.sort(); } });
+    update(s => { s.qmPref = { mins: q.mins, int: q.int }; s.sessions = s.sessions.filter(x => !(x.d === d && x.quick)); s.sessions.push({ id: uid(), d, routine: null, rname: 'Entreno', ex: {}, mins: q.mins, note: '', activity: 'Entreno', int: q.int, quick: true }); if (!s.train.includes(d)) { s.train.push(d); s.train.sort(); } });
     postFeed('workout', `ha entrenado ${q.mins} min`, 'w:' + d + ':q');
   },
   qmClose: () => { ui.qmark = null; render(); },
