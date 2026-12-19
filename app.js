@@ -2732,7 +2732,7 @@ function viewMap(c) {
   const nodes = c.levels.map((l, i) => {
     const p = levelProgress(l), done = l.missions.length && p >= 1, state = done ? 'done' : i === current ? 'current' : i < current ? 'done' : 'upcoming';
     const isBoss = b && b.level === l, side = X[i % 4] > 50 ? 'left' : 'right';
-    const face = isBoss && !done ? `<img class="node-boss ${b.hp === 0 ? 'weak' : ''}" src="${bossArt(c).img}" alt="${esc(bossArt(c).name)}" onerror="this.onerror=null;this.src='${IMG.boss}';this.classList.add('pix')">` : done ? GLYPH.star : i + 1;
+    const face = isBoss && !done ? `<img class="node-boss ${b.hp === 0 ? 'weak' : ''}" src="${bossArt(c).img}" alt="${esc(bossArt(c).name)}" onerror="if(this.dataset.f){this.onerror=null;this.src='${IMG.boss}';this.classList.add('pix')}else{this.dataset.f=1;this.src='${bossArt(c).base}'}">` : done ? GLYPH.star : i + 1;
     const ring = state === 'current' && l.missions.length ? `<svg class="node-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${Math.round(p * 100)} 100"/></svg>` : '';
     return html`<div class="node-wrap" style="left:${X[i % 4]}%;top:${i * ROW + ROW / 2}px">
       <button class="node ${state} ${i === sel ? 'sel' : ''} ${isBoss ? 'is-boss' : ''}" data-act="pickLevel" data-k="${i}" aria-pressed="${i === sel}" aria-label="Nivel ${i + 1}: ${esc(l.name)}" ${state === 'current' ? `style="--node:${colorVar(c)}"` : ''}>${ring}<span>${face}</span></button>
@@ -2769,7 +2769,8 @@ function evolveLevels(c) {
 function bossArt(c) {
   const key = c.tracker === 'body' ? 'fisico' : BOSS_ART[c.id] ? c.id : BOSS_ART[c.tpl] ? c.tpl : (BOSS_WORDS.find(([re]) => re.test(normTxt(c.name))) || [])[1];
   const a = BOSS_ART[key] || ['golem', 'El Gólem'], stage = (c.past || []).length + 1;
-  return { img: `assets/bosses/${a[0]}.png`, name: a[1] + (stage > 1 ? ' ' + ['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][Math.min(stage, 10)] : ''), stage };
+  // Cada jefe tiene 4 fases dibujadas (la 1 es la normal); a partir de la 4 se queda con la última
+  return { img: stage > 1 ? `assets/bosses/evo/${a[0]}_f${Math.min(stage, 4)}.webp` : `assets/bosses/${a[0]}.png`, base: `assets/bosses/${a[0]}.png`, name: a[1] + (stage > 1 ? ' ' + ['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][Math.min(stage, 10)] : ''), stage };
 }
 function viewBoss(c) {
   const b = boss(c);
@@ -2780,7 +2781,7 @@ function viewBoss(c) {
     : art.stage > 1 ? `Ha evolucionado: fase ${art.stage}. ` + (c.tracker === 'body' ? 'Cada entreno le pega el doble de su XP.' : 'Cada misión le quita lo que vale.')
     : c.tracker === 'body' ? 'Cada entreno le pega el doble de su XP, y cada misión lo que vale.' : 'Cada misión le quita lo que vale: las grandes pegan más.';
   return html`<section class="cboss ${b.defeated ? 'dead' : ''} ${art.stage > 1 ? 'evo' : ''} ${weak ? 'weak' : ''} ${ui.bossHit === c.id ? 'hit' : ''}">
-    <div class="cb-art"><img src="${art.img}" alt="" onerror="this.onerror=null;this.src='${IMG.boss}'">${b.defeated ? '<span class="cb-ko">KO</span>' : ''}</div>
+    <div class="cb-art"><img src="${art.img}" alt="" onerror="if(this.dataset.f){this.onerror=null;this.src='${IMG.boss}'}else{this.dataset.f=1;this.src='${art.base}'}">${b.defeated ? '<span class="cb-ko">KO</span>' : ''}</div>
     <div class="cb-txt"><span class="label">${/jefe/i.test(b.level.name) ? 'Jefe final' : 'Jefe final · ' + esc(b.level.name)}${art.stage > 1 ? ` · fase ${art.stage}` : ''}</span><b class="cb-name">${art.name}</b>
       <div class="cb-hp" role="meter" aria-valuenow="${b.pts}" aria-valuemin="0" aria-valuemax="${b.max}" aria-label="Vida del jefe"><i style="width:${hp}%"></i><b class="num">${b.defeated ? 'KO' : `${b.pts}/${b.max}`}</b></div>
       <small>${msg}</small>${when(!b.defeated && b.target, `<small class="cb-goal">Para tumbarlo: <b>${esc(b.target)}</b></small>`)}

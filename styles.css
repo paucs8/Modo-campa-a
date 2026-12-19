@@ -1506,7 +1506,7 @@ body::before{background:radial-gradient(60% 50% at 25% 10%,var(--glow2),transpar
 .tq-done{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:18px;background:color-mix(in srgb,var(--butter) 14%,var(--surface2));font-weight:700}
 .tq-done span{flex:1}
 /* Jefe evolucionado: más intenso y con aura */
-.cboss.evo .cb-art img{filter:saturate(1.35) contrast(1.08) drop-shadow(0 0 10px rgba(240,128,104,.75)) drop-shadow(0 0 22px rgba(240,128,104,.35));transform:scale(1.08)}
+.cboss.evo .cb-art img{filter:drop-shadow(0 0 12px rgba(240,128,104,.45));transform:scale(1.08)}
 .cboss.evo .cb-art::after{content:"";position:absolute;inset:8% 8% 0;border-radius:50%;background:radial-gradient(circle,rgba(240,128,104,.28),transparent 65%);z-index:-1}
 .cboss .cb-art{position:relative;isolation:isolate}
 .cb-evo{margin-top:10px;width:100%}
