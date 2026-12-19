@@ -1602,6 +1602,7 @@ const bar = (p, cls = 'bar') => `<div class="${cls}"><i style="width:${p * 100}%
 function viewTop() {
   const d = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
   return html`<header class="top"><button class="avatar ${!S.photo && S.avatarUrl ? 'ill' : ''}" data-act="open" data-id="profile" aria-label="Tu perfil"><img src="${S.photo || (S.avatarUrl ? esc(S.avatarUrl) : Character.face(S.look))}" alt="" class="${S.photo ? 'photo' : ''}"></button>${pendingIdeas() ? `<button class="idea-badge num" data-act="open" data-id="ideas" aria-label="${pendingIdeas()} ideas nuevas en el buzón">${pendingIdeas()}</button>` : ''}
+    <button class="brand" data-act="open" data-id="home" aria-label="Inicio"><img src="assets/logo.png" alt=""><b>Modo<br>Campaña</b></button>
     <div class="hello"><b>Hola, ${esc(S.name)}</b><span>${esc(d[0].toUpperCase() + d.slice(1))}</span></div>
     <button class="sync" id="sync" data-s="${ui.sync}" title="${SYNC_LABEL[ui.sync]}" aria-label="${SYNC_LABEL[ui.sync]}" data-act="syncInfo"><i></i></button></header>`;
 }
@@ -2219,6 +2220,7 @@ function viewHero() {
   const xp = totalXP(), L = levelOf(xp), from = xpForLevel(L), to = xpForLevel(L + 1), p = (xp - from) / (to - from), m = mood();
   return html`<section class="hero" ${heroStyle()}>${viewAxis(m.kind)}
     <div class="hero-txt">
+      <div class="hero-hi"><b>Hola, ${esc(S.name)}</b><span>Nivel ${L} · ${rankFor(L)}</span></div>
       <span class="pill">${ic('xp')}Nivel ${L}</span><h1>${rankFor(L)}</h1>
       <div class="xpbar" role="progressbar" aria-valuenow="${pct(p)}" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso al siguiente nivel"><i style="width:${p * 100}%"></i><span class="xpt num">${xp.toLocaleString('es-ES')} / ${to.toLocaleString('es-ES')} XP</span></div>
       <small class="num">${xp} XP · faltan ${to - xp} para el nivel ${L + 1}</small></div>
@@ -2238,9 +2240,9 @@ function viewDaily() {
     <p class="hint q-hint">Elige: haz ${QUEST_NEED} cualesquiera y abres el cofre.</p>
     <ul class="quests">${quests.map(q => {
       const ok = questDone(q, date), t = questText(q);
-      if (q.kind === 'item') return `<li><button class="quest di ${ok ? 'done' : ''}" data-pk="q-${esc(q.key)}" ${edit ? '' : `data-act="dailyToggle" data-id="${q.id}"`}><span class="check">${GLYPH.check}</span><span class="txt"><b>${esc(t.title)}</b><small>${esc(t.sub)}</small>${itemDots(q.id, date)}</span>${edit ? `<span class="di-x" data-act="dailyDelete" data-id="${q.id}" role="button" aria-label="Borrar">${ui.armed === q.id ? '¿Borrar?' : '✕'}</span>` : ''}</button></li>`;
+      if (q.kind === 'item') return `<li><button class="quest di ${ok ? 'done' : ''}" data-pk="q-${esc(q.key)}" ${edit ? '' : `data-act="dailyToggle" data-id="${q.id}"`}><span class="check">${GLYPH.check}</span>${ic('mision', 'q-ic')}<span class="txt"><b>${esc(t.title)}</b><small>${esc(t.sub)}</small>${itemDots(q.id, date)}</span>${edit ? `<span class="di-x" data-act="dailyDelete" data-id="${q.id}" role="button" aria-label="Borrar">${ui.armed === q.id ? '¿Borrar?' : '✕'}</span>` : ''}</button></li>`;
       const act = q.kind === 'habit' ? `data-act="toggleHabit" data-k="${q.key}"` : q.kind === 'train' && ui.logDay ? 'data-act="toggleTrainedToday"' : q.kind === 'advance' ? `data-act="open" data-id="${q.cid}"` : 'data-act="open" data-id="fisico"';
-      return `<li><button class="quest ${ok ? 'done' : ''}" data-pk="q-${esc(q.key || q.cid || q.kind)}" ${act}><span class="check">${GLYPH.check}</span><span class="txt"><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></span>${q.kind === 'habit' || (q.kind === 'train' && ui.logDay) ? '' : `<span class="go">${GLYPH.chev}</span>`}</button></li>`;
+      return `<li><button class="quest ${ok ? 'done' : ''}" data-pk="q-${esc(q.key || q.cid || q.kind)}" ${act}><span class="check">${GLYPH.check}</span>${ic(q.kind === 'train' ? 'pesa' : q.kind === 'advance' ? 'diana' : q.kind === 'habit' ? 'racha' : 'mision', 'q-ic')}<span class="txt"><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></span>${q.kind === 'habit' || (q.kind === 'train' && ui.logDay) ? '' : `<span class="go">${GLYPH.chev}</span>`}</button></li>`;
     })}</ul>
     ${ui.dailyForm ? viewDailyForm() : edit || !S.dailyItems.length ? `<button class="btn add-ex" data-act="dailyForm">+ Añadir algo tuyo de cada día${S.dailyItems.length ? '' : ' (pastilla, creatina…)'}</button>` : ''}
     <div class="chest ${ready ? 'ready' : chest ? 'opened' : ''}"><img src="${chest ? IMG.chestOpen : IMG.chest}" alt="">

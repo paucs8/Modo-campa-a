@@ -1653,3 +1653,60 @@ img[src$="cofre.png"],img[src$="cofre-abierto.png"]{image-rendering:auto}
 [data-tone="aventura"] .c-hero .bar{background:rgba(6,24,28,.45)}
 [data-tone="aventura"] .c-hero .bar i{background:var(--lime)}
 [data-tone="aventura"] .hero .xpbar .xpt{color:#FBF7FF;text-shadow:0 1px 2px rgba(20,10,40,.8)}
+/* Ganchos para variantes de estilo (ocultos por defecto) */
+.brand,.hero-hi,.q-ic{display:none}
+
+/* ===== Aventura v3: cabecera con marca, cielo pintado, misiones con icono, campaña compacta y mapa en isla ===== */
+html[data-tone="aventura"] .top{grid-template-columns:1fr 44px 44px!important;gap:10px;position:relative;z-index:3}
+html[data-tone="aventura"] .top .hello{display:none}
+html[data-tone="aventura"] .top .brand{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;color:var(--ink);text-align:left;order:-1}
+html[data-tone="aventura"] .top .brand img{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25))}
+html[data-tone="aventura"] .top .brand b{font-size:19px;line-height:.95;font-weight:900;text-transform:uppercase;letter-spacing:.01em;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+html[data-tone="aventura"] .top .avatar,html[data-tone="aventura"] .top .sync{width:44px;height:44px;border:0;background:rgba(10,30,34,.55);box-shadow:0 3px 0 rgba(0,0,0,.25)}
+html[data-tone="aventura"] .hero{background:none!important;border:0!important;box-shadow:none!important;padding:0 2px 4px!important;min-height:0;margin-top:0;overflow:visible;position:relative}
+html[data-tone="aventura"] .hero::before{content:'';position:absolute;left:-20px;right:-20px;top:-110px;height:470px;z-index:0;pointer-events:none;
+  background:url(assets/hud/cielo.webp) center bottom/cover;-webkit-mask:linear-gradient(#000 78%,transparent);mask:linear-gradient(#000 78%,transparent)}
+html[data-tone="aventura"] .hero > *{position:relative;z-index:1}
+html[data-tone="aventura"] .hero .char{position:absolute!important;z-index:1;height:250px;max-height:none;right:0;top:-6px;bottom:auto;max-width:50%}
+html[data-tone="aventura"] .hero .pill,html[data-tone="aventura"] .hero h1,html[data-tone="aventura"] .hero small,html[data-tone="aventura"] .hero .say{display:none!important}
+html[data-tone="aventura"] .hero .hero-txt{max-width:100%;padding-top:80px}
+html[data-tone="aventura"] .hero .hero-hi{display:block}
+html[data-tone="aventura"] .hero .hero-hi b{display:block;font-size:34px;font-weight:900;letter-spacing:-.03em;color:#fff;line-height:1;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+html[data-tone="aventura"] .hero .hero-hi span{display:block;margin-top:6px;font-size:16px;font-weight:700;color:#E3EFEC;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+html[data-tone="aventura"] .hero .xpbar{width:100%;max-width:none;height:30px!important;margin-top:84px}
+html[data-tone="aventura"] .hero .hero-stats{display:flex;flex-wrap:nowrap;gap:10px;margin-top:12px}
+html[data-tone="aventura"] .hero .hero-stats .coins-btn,html[data-tone="aventura"] .hero .hstat{flex:1;justify-content:center;display:inline-flex;align-items:center;gap:8px;padding:10px 12px!important;font-size:19px;font-weight:800;background:var(--surface)!important;border:1px solid rgba(255,255,255,.08)!important;box-shadow:0 3px 0 rgba(0,0,0,.3)!important;border-radius:999px!important}
+html[data-tone="aventura"] .hero .hero-stats .coins-btn .coins{display:inline-flex;align-items:center;gap:8px;font-size:19px}
+html[data-tone="aventura"] .hero .hstat .hic,html[data-tone="aventura"] .hero .coins img{width:30px!important;height:30px!important}
+html[data-tone="aventura"] .daily{background:var(--surface);border-radius:26px;padding:18px 16px 14px;border:1px solid var(--hairline)}
+html[data-tone="aventura"] .daily .sec-t{font-size:24px}
+html[data-tone="aventura"] .quest{border-radius:18px!important;background:var(--surface2)!important;align-items:center}
+html[data-tone="aventura"] .quest .q-ic{display:inline-block;width:30px;height:30px;margin:0 2px 0 -2px;flex:0 0 30px}
+html[data-tone="aventura"] .quest .check{border-color:var(--lime)!important}
+html[data-tone="aventura"] .quest.done .check{background:var(--lime)!important;color:var(--on-acc)!important;border-color:var(--lime)!important}
+html[data-tone="aventura"] .quest .txt b{font-size:16px}
+html[data-tone="aventura"] .panel,html[data-tone="aventura"] .c-hero{border-radius:26px!important}
+html[data-tone="aventura"] .sec-t{font-weight:900}
+html[data-tone="aventura"] .cc:not(.add){background:linear-gradient(135deg,#F6DCD6,#EFC6C9)!important;border-radius:22px!important}
+html[data-tone="aventura"] .cc:not(.add) *{color:#2A2230!important}
+html[data-tone="aventura"] .hero .hero-stats .coins-btn .coins span{font-size:19px!important;font-weight:800;color:var(--ink)!important}
+html[data-tone="aventura"] .camp-hero{padding:16px 16px 16px 92px!important;min-height:0!important}
+html[data-tone="aventura"] .camp-hero .ico{left:16px!important;top:16px!important;right:auto!important;width:62px!important;height:62px!important;border-radius:20px!important}
+html[data-tone="aventura"] .camp-hero .ico svg{width:30px;height:30px}
+html[data-tone="aventura"] .camp-hero h2{font-size:24px!important;margin:2px 0 4px!important}
+html[data-tone="aventura"] .camp-hero p,html[data-tone="aventura"] .camp-hero .big{display:none!important}
+html[data-tone="aventura"] .camp-hero .pill{background:none!important;padding:0!important;color:var(--muted)!important;font-size:14px;order:2}
+html[data-tone="aventura"] .camp-hero .row{margin:0!important;min-height:0}
+html[data-tone="aventura"] .camp-hero .row .edit-row{position:absolute;right:14px;top:14px}
+html[data-tone="aventura"] .camp-hero .row .edit-row .btn{padding:6px 12px;font-size:13px}
+html[data-tone="aventura"] .camp-hero .bar{height:10px!important;margin-top:8px}
+html[data-tone="aventura"] .camp-hero .bar i{background:var(--lime)!important}
+html[data-tone="aventura"] .path > .path-bg{border-radius:50% 50% 46% 46% / 22% 22% 26% 26%!important;inset:-30px -14px -20px!important;box-shadow:0 30px 0 -10px #3F2F48,0 40px 50px rgba(0,0,0,.45)!important}
+html[data-tone="aventura"] .camp-hero{display:flex!important;flex-direction:column}
+html[data-tone="aventura"] .camp-hero h2{order:1}
+html[data-tone="aventura"] .camp-hero .pill{order:2;align-self:flex-start}
+html[data-tone="aventura"] .camp-hero .row{order:3}
+html[data-tone="aventura"] .camp-hero .bar{order:4}
+html[data-tone="aventura"] .camp-hero .row .edit-row{top:auto!important;bottom:auto}
+html[data-tone="aventura"] [role="tab"][aria-selected="false"]{color:var(--muted)!important}
+html[data-tone="aventura"] [role="tab"][aria-selected="true"]{background:var(--lime)!important;color:var(--on-acc)!important}
