@@ -1630,9 +1630,9 @@ function viewAxis(state, look = S.look) {
 const heroStyle = () => { const bg = colorHex(S.color), ink = inkFor(bg); return `style="--hero-bg:${bg};--hero-ink:${ink}" data-ink="${ink === '#111111' ? 'dark' : 'light'}"`; };
 const coinBadge = (n, count) => `<span class="coins num"><img src="${IMG.coin}" alt=""><span ${count ? `data-count="${count}"` : ''}>${n}</span></span>`;
 // Tono de la app: cada uno elige el suyo (fondo, tarjetas y color de los botones)
-const TONES = [['espresso', 'Espresso', '#2A2017', '#FCE58E'], ['carbon', 'Carbón', '#1D1F22', '#C8E86C'], ['bosque', 'Bosque', '#1A261E', '#E9D38A'], ['noche', 'Noche', '#1A2033', '#C9BEFF'], ['vino', 'Vino', '#2A1A1E', '#F2B8A0'], ['crema', 'Crema', '#FFFFFF', '#21180F']];
-const TONE_BG = { espresso: '#15100B', carbon: '#111214', bosque: '#0F1712', noche: '#0E1220', vino: '#160D10', crema: '#F4ECDF' };
-const tone = () => (TONE_BG[S.tone] ? S.tone : 'espresso');
+const TONES = [['aventura', 'Aventura', '#24464D', '#CDE596'], ['espresso', 'Espresso', '#2A2017', '#FCE58E'], ['carbon', 'Carbón', '#1D1F22', '#C8E86C'], ['bosque', 'Bosque', '#1A261E', '#E9D38A'], ['noche', 'Noche', '#1A2033', '#C9BEFF'], ['vino', 'Vino', '#2A1A1E', '#F2B8A0'], ['crema', 'Crema', '#FFFFFF', '#21180F']];
+const TONE_BG = { aventura: '#143238', espresso: '#15100B', carbon: '#111214', bosque: '#0F1712', noche: '#0E1220', vino: '#160D10', crema: '#F4ECDF' };
+const tone = () => (TONE_BG[S.tone] ? S.tone : 'aventura');
 function applyTone() {
   const t = tone(), root = document.documentElement;
   if (root.dataset.tone !== t) { root.dataset.tone = t; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', TONE_BG[t])); try { localStorage.setItem('modo-campana-tono', t); } catch {} }
@@ -2220,7 +2220,7 @@ function viewHero() {
   return html`<section class="hero" ${heroStyle()}>${viewAxis(m.kind)}
     <div class="hero-txt">
       <span class="pill">${ic('xp')}Nivel ${L}</span><h1>${rankFor(L)}</h1>
-      <div class="xpbar" role="progressbar" aria-valuenow="${pct(p)}" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso al siguiente nivel"><i style="width:${p * 100}%"></i></div>
+      <div class="xpbar" role="progressbar" aria-valuenow="${pct(p)}" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso al siguiente nivel"><i style="width:${p * 100}%"></i><span class="xpt num">${xp.toLocaleString('es-ES')} / ${to.toLocaleString('es-ES')} XP</span></div>
       <small class="num">${xp} XP · faltan ${to - xp} para el nivel ${L + 1}</small></div>
     <p class="say mood-${m.kind}">${esc(m.line)}</p>
     <div class="hero-stats"><button class="coins-btn" data-act="open" data-id="shop" aria-label="Ir a la tienda">${coinBadge(coins(), 'coins')}</button>
@@ -3117,7 +3117,7 @@ function viewDayCheck(c) {
 function viewCampaign(c) {
   const p = campaignProgress(c), inSession = c.tracker === 'body' && sessionOpen();
   if (inSession) return viewSession();
-  return html`<section class="c-hero" style="background:${colorVar(c)}"><span class="ico">${ICONS[c.icon] || ICONS.star}</span>
+  return html`<section class="c-hero camp-hero" style="background:${colorVar(c)};--cc:${colorVar(c)}"><span class="ico">${ICONS[c.icon] || ICONS.star}</span>
     <span class="pill">${GLYPH.star}Nivel ${currentLevelIndex(c) + 1} de ${c.levels.length}</span>
     <h2>${esc(c.name)}</h2>${when(c.sub, `<p>${esc(c.sub)}</p>`)}${c.shared ? `<span class="pill coop-pill">${ic('doble')}${c.shared.status === 'pending' ? `Esperando a que ${esc(c.shared.withName)} acepte` : c.shared.status === 'declined' ? `${esc(c.shared.withName)} no se ha unido` : `Con ${esc(c.shared.withName)}`}</span>` : ''}
     <div class="row"><span class="big num">${pct(p)}%</span>

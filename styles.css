@@ -1594,3 +1594,62 @@ img[src$="cofre.png"],img[src$="cofre-abierto.png"]{image-rendering:auto}
 .path-line .todo{stroke:rgba(70,45,20,.55);stroke-width:7;stroke-dasharray:1 13}
 .path-line .walked{stroke:#FFF3C4;stroke-width:9;filter:drop-shadow(0 2px 0 rgba(70,45,20,.6))}
 .path .node-name{background:rgba(255,248,230,.88);color:#2A1C10;padding:3px 9px;border-radius:999px;font-weight:700;box-shadow:0 2px 0 rgba(70,45,20,.35)}
+
+/* ===== Tono Aventura (por defecto): verde azulado profundo, lima de acento, XP lila y nubes rosas ===== */
+:root:root[data-tone="aventura"]{--bg:#143238;--surface:#1F4148;--surface2:#2A5057;--soft-line:#33585E;--nav:#183A40;--muted:#A9C2BE;--ink:#F4EFE6;--on-ink:#143238;
+  --tan:#4E7A74;--tan2:#5E8C84;--butter:#CDE596;--lime:#CDE596;--on-acc:#18363A;--xp:#C7A8F2;--cloud:#E7A9BC;--peach:#F7E3D3;
+  --glow:#1E4A50;--glow2:rgba(205,229,150,.10);--edge:rgba(6,24,28,.55);--bump:0 3px 0 rgba(6,24,28,.45);--hairline:rgba(255,255,255,.05);--shine:rgba(255,255,255,.06)}
+[data-tone="aventura"] body{background:radial-gradient(120% 60% at 50% 0%,#1C434A 0%,#143238 55%,#112B30 100%) fixed}
+/* Héroe: sin tarjeta de color, el personaje entre nubes y colinas */
+[data-tone="aventura"] .hero{background:
+  radial-gradient(34% 18% at 18% 30%,rgba(231,169,188,.55),transparent 70%),
+  radial-gradient(30% 16% at 88% 22%,rgba(231,169,188,.45),transparent 70%),
+  radial-gradient(70% 40% at 80% 100%,#2F5E54 0%,transparent 70%),
+  radial-gradient(60% 34% at 10% 100%,#2A5650 0%,transparent 70%),
+  linear-gradient(180deg,#22474F 0%,#1B3E45 100%);
+  color:var(--ink);border:1px solid var(--hairline);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+[data-tone="aventura"] .hero h1{color:var(--ink)}
+[data-tone="aventura"] .hero .pill{background:rgba(0,0,0,.28);color:var(--ink)}
+[data-tone="aventura"] .hero small{color:var(--muted)}
+/* Barra de XP lila, gruesa, con el número dentro */
+.xpbar{position:relative}
+.xpbar .xpt{display:none}
+[data-tone="aventura"] .hero .xpbar{height:26px;background:rgba(6,24,28,.45);border:2px solid rgba(199,168,242,.35)}
+[data-tone="aventura"] .hero .xpbar i{background:linear-gradient(90deg,#B596EC,var(--xp))}
+[data-tone="aventura"] .hero .xpbar .xpt{display:block;position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:800;color:#2B1E45;text-shadow:0 1px 0 rgba(255,255,255,.3)}
+[data-tone="aventura"] .hero .say{background:var(--peach);color:#2A2230}
+/* Monedas, racha y escudos: pastillas oscuras iguales */
+[data-tone="aventura"] .hero-stats .coins-btn,[data-tone="aventura"] .hstat{background:rgba(6,24,28,.42);border:1.5px solid rgba(255,255,255,.08);border-radius:999px;padding:6px 14px 6px 8px;color:var(--ink)}
+[data-tone="aventura"] .hero-stats .coins-btn span{color:var(--ink)}
+/* Tarjetas y filas */
+[data-tone="aventura"] .panel,[data-tone="aventura"] .c-hero:not([style]){background:var(--surface);border:1px solid var(--hairline);border-radius:22px}
+[data-tone="aventura"] .quest{background:var(--surface2);border-radius:16px}
+[data-tone="aventura"] .quest.done,[data-tone="aventura"] .quest[aria-pressed="true"]{background:color-mix(in srgb,var(--lime) 16%,var(--surface2))}
+/* Botones: menos relieve, más redondos */
+[data-tone="aventura"] .btn{border-width:0;box-shadow:var(--bump)}
+[data-tone="aventura"] .btn.primary{background:var(--lime);color:var(--on-acc);box-shadow:0 3px 0 #8FA862}
+[data-tone="aventura"] .btn.dark{background:rgba(6,24,28,.45);color:var(--ink)}
+[data-tone="aventura"] .chip-btn{border:0;background:var(--surface2);box-shadow:none}
+[data-tone="aventura"] .chip-btn[aria-pressed="true"]{background:var(--lime);color:var(--on-acc);box-shadow:none}
+[data-tone="aventura"] .goal-opt{border:1.5px solid var(--soft-line);box-shadow:none;background:var(--surface2)}
+[data-tone="aventura"] .goal-opt[aria-pressed="true"]{border-color:var(--lime);background:color-mix(in srgb,var(--lime) 14%,var(--surface2))}
+[data-tone="aventura"] .tq-fast{border:0!important;box-shadow:0 3px 0 #8FA862!important}
+/* Barra de abajo: pastilla oscura, iconos sueltos y el activo en un círculo lima */
+[data-tone="aventura"] .nav{background:rgba(20,48,54,.92);border:1px solid rgba(255,255,255,.07);box-shadow:0 14px 30px rgba(0,0,0,.4)}
+[data-tone="aventura"] .nav button{background:none;border:0;box-shadow:none;color:#B9CFCB}
+[data-tone="aventura"] .nav button[aria-current="page"]{background:var(--lime);color:var(--on-acc);transform:translateY(-4px) scale(1.12);box-shadow:0 6px 16px -6px rgba(205,229,150,.7)}
+/* Mapa de niveles como una isla flotando */
+[data-tone="aventura"] .path > .path-bg{border:0;border-radius:40px 40px 48px 48px;box-shadow:0 26px 0 -6px #3F2F48,0 30px 40px rgba(0,0,0,.45),inset 0 0 50px rgba(20,40,30,.35)}
+[data-tone="aventura"] .path .node-name{background:var(--peach);color:#2A2230}
+[data-tone="aventura"] .path-line .walked{stroke:#F6E7A6}
+/* Ranking: tu fila en lima */
+[data-tone="aventura"] li.me > .rank-row{background:var(--lime);color:var(--on-acc);border-radius:18px}
+[data-tone="aventura"] li.me > .rank-row *{color:var(--on-acc)}
+[data-tone="aventura"] .c-hero{background:var(--surface)!important;color:var(--ink);border:1px solid var(--hairline);border-radius:24px}
+[data-tone="aventura"] .c-hero h2,[data-tone="aventura"] .c-hero p,[data-tone="aventura"] .c-hero .big{color:var(--ink)}
+[data-tone="aventura"] .c-hero p{color:var(--muted)}
+[data-tone="aventura"] .c-hero .pill{background:rgba(0,0,0,.28);color:var(--ink)}
+[data-tone="aventura"] .camp-hero .ico{background:var(--cc);color:#18363A;border-radius:18px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+[data-tone="aventura"] .c-hero .bar{background:rgba(6,24,28,.45)}
+[data-tone="aventura"] .c-hero .bar i{background:var(--lime)}
+[data-tone="aventura"] .hero .xpbar .xpt{color:#FBF7FF;text-shadow:0 1px 2px rgba(20,10,40,.8)}

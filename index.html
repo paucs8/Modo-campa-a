@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-tone="aventura">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Modo Campaña</title>
   <meta name="description" content="Mis objetivos como un videojuego: campañas, niveles, misiones y XP.">
-  <meta name="theme-color" content="#15100B" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#15100B" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#143238" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#143238" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="styles.css">
-  <script>try{var t=localStorage.getItem('modo-campana-tono');if(t)document.documentElement.dataset.tone=t}catch(e){}</script>
+  <script>try{var t=localStorage.getItem('modo-campana-tono');if(t&&t!=='espresso')document.documentElement.dataset.tone=t}catch(e){}</script>
   <style>
     #boot{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(90% 50% at 50% 0%,#3B2A1A,#15100B 70%);transition:opacity .35s,visibility .35s}
     #boot img{width:min(62vw,260px);height:auto;object-fit:contain;animation:bootpop .9s ease-out both}
