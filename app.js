@@ -674,14 +674,22 @@ const wearing = () => {
 };
 
 // Jefe final: el último nivel de cada campaña; los niveles anteriores le quitan vida
+// Vida del jefe en puntos: la XP de todas las misiones de la campaña.
+// Cada misión le quita lo que vale (las grandes pegan más) y, en Físico, cada entreno le pega además el doble de su XP.
+// Antes era la media de misiones: un entreno apenas le quitaba 1 de 100.
 function boss(c) {
   if (c.levels.length < 2) return null;
-  const last = c.levels[c.levels.length - 1], before = c.levels.slice(0, -1).flatMap(l => l.missions);
+  const last = c.levels[c.levels.length - 1], all = c.levels.flatMap(l => l.missions), before = c.levels.slice(0, -1).flatMap(l => l.missions);
   if (!before.length) return null;
-  const hp = 1 - avg(before), defeated = last.missions.length > 0 && levelProgress(last) >= 1;
+  const max = Math.max(1, Math.round(all.reduce((a, m) => a + missionMaxXP(m), 0)));
+  const train = c.tracker === 'body' ? 2 * (S.sessions.reduce((a, se) => a + sessionXP(se), 0) + S.train.filter(d => !S.sessions.some(se => se.d === d)).length * 10) : 0;   // el entreno pega doble
+  const dmg = all.reduce((a, m) => a + progress(m) * missionMaxXP(m), 0) + train;
+  const defeated = last.missions.length > 0 && levelProgress(last) >= 1;
+  const pts = defeated ? 0 : Math.max(0, Math.round(max - dmg));
   const left = before.filter(m => !isDone(m)).length;
-  return { level: last, hp: defeated ? 0 : hp, defeated, left, target: (last.missions.find(m => !isDone(m)) || last.missions[0] || {}).name };
+  return { level: last, hp: pts / max, pts, max, defeated, left, target: (last.missions.find(m => !isDone(m)) || last.missions[0] || {}).name };
 }
+const bossPts = c => { const b = boss(c); return b && !b.defeated ? b.pts : null; };
 
 // Liga semanal: XP ganada desde el lunes, a partir de la XP guardada cada día
 function mondayKey(date = new Date()) { const d = new Date(date); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dateKey(d); }
@@ -1300,7 +1308,13 @@ document.addEventListener('focusout', () => setTimeout(() => {
 /** Única puerta para cambiar datos: aplica el cambio, guarda, repinta y premia. */
 function update(change, { reward = true } = {}) {
   const before = totalXP(), readyBefore = chestReady(), levelsBefore = clearedLevels(), weekBefore = weekXP();
+  const body = S.campaigns.find(c => c.tracker === 'body'), hpBefore = body ? bossPts(body) : null;
   change(S);
+  const hpAfter = body ? bossPts(body) : null;
+  if (hpBefore != null && hpAfter != null && hpAfter < hpBefore) {
+    ui.bossHit = body.id; setTimeout(() => { ui.bossHit = null; render(); }, 700);
+    setTimeout(() => toast(`💥 −${hpBefore - hpAfter} a ${bossArt(body).name}`), reward ? 1900 : 300);
+  }
   announceProgress(levelsBefore, before);
   checkOvertakes(weekBefore, weekXP());
   persist();
@@ -2729,14 +2743,14 @@ function bossArt(c) {
 function viewBoss(c) {
   const b = boss(c);
   if (!b) return '';
-  const art = bossArt(c), hp = Math.round(b.hp * 100), weak = !b.defeated && hp === 0;
+  const art = bossArt(c), hp = Math.round(b.hp * 100), weak = !b.defeated && b.pts === 0;
   const msg = b.defeated ? 'Derrotado. Campaña superada.'
     : weak ? 'Está sin vida: remátalo completando el último nivel.'
-    : `Cada misión que completas es un golpe. ${b.left === 1 ? 'Te queda 1' : 'Te quedan ' + b.left}.`;
+    : c.tracker === 'body' ? 'Cada entreno le pega el doble de su XP, y cada misión lo que vale.' : 'Cada misión le quita lo que vale: las grandes pegan más.';
   return html`<section class="cboss ${b.defeated ? 'dead' : ''} ${weak ? 'weak' : ''} ${ui.bossHit === c.id ? 'hit' : ''}">
     <div class="cb-art"><img src="${art.img}" alt="" onerror="this.onerror=null;this.src='${IMG.boss}'">${b.defeated ? '<span class="cb-ko">KO</span>' : ''}</div>
     <div class="cb-txt"><span class="label">${/jefe/i.test(b.level.name) ? 'Jefe final' : 'Jefe final · ' + esc(b.level.name)}</span><b class="cb-name">${art.name}</b>
-      <div class="cb-hp" role="meter" aria-valuenow="${hp}" aria-valuemin="0" aria-valuemax="100" aria-label="Vida del jefe"><i style="width:${hp}%"></i><b class="num">${b.defeated ? 'KO' : `${hp}/100`}</b></div>
+      <div class="cb-hp" role="meter" aria-valuenow="${b.pts}" aria-valuemin="0" aria-valuemax="${b.max}" aria-label="Vida del jefe"><i style="width:${hp}%"></i><b class="num">${b.defeated ? 'KO' : `${b.pts}/${b.max}`}</b></div>
       <small>${msg}</small>${when(!b.defeated && b.target, `<small class="cb-goal">Para tumbarlo: <b>${esc(b.target)}</b></small>`)}</div></section>`;
 }
 function viewShop() {
@@ -3006,9 +3020,9 @@ function hitBoss(el, change) {
   const { c } = findMission(el), before = boss(c);
   update(change);
   const after = boss(c);
-  if (!before || !after || after.defeated || after.hp >= before.hp - 0.001) return;
+  if (c.tracker === 'body' || !before || !after || after.defeated || after.pts >= before.pts) return;   // Físico lo avisa update()
   ui.bossHit = c.id; render();
-  setTimeout(() => toast(`−${Math.round((before.hp - after.hp) * 100)} HP al jefe`), 1900);
+  setTimeout(() => toast(`💥 −${before.pts - after.pts} a ${bossArt(c).name}`), 1900);
   setTimeout(() => { ui.bossHit = null; render(); }, 700);
 }
 
@@ -3455,7 +3469,7 @@ const actions = {
       }
     });
     const after = boss(c);
-    if (before && after && !after.defeated && after.hp < before.hp - 0.001) setTimeout(() => toast(`−${Math.round((before.hp - after.hp) * 100)} HP al jefe`), 900);
+    if (c.tracker !== 'body' && before && after && !after.defeated && after.pts < before.pts) setTimeout(() => toast(`💥 −${before.pts - after.pts} a ${bossArt(c).name}`), 900);
   },
   dailyToggle: el => update(s => { const d = logDate(), list = (s.dailyDone[d] = s.dailyDone[d] || []), i = list.indexOf(el.dataset.id); if (i >= 0) list.splice(i, 1); else list.push(el.dataset.id); if (!list.length) delete s.dailyDone[d]; }),
   dailyEdit: () => { ui.dailyEdit = !ui.dailyEdit; ui.dailyForm = null; render(); },
