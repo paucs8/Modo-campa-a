@@ -3021,7 +3021,7 @@ function viewMap(c) {
       ${when(i === current && !(b && b.defeated), `<div class="node-me ${side === 'left' ? 'right' : 'left'} mood-${m.kind} ${S.avatarUrl ? 'ill' : ''}" aria-hidden="true">${S.avatarUrl ? illImg(S.avatarUrl, Character.image(S.look, { items: wearing(), mood: m.kind }), '', wearing()) : `<img src="${Character.image(S.look, { items: wearing(), mood: m.kind })}" alt="">`}</div>`)}</div>`;
   });
   return html`<section class="stack">${head}
-    <div class="path" style="height:${n * ROW}px;--cc:${colorVar(c)}">
+    <div class="path" style="height:${n * ROW}px;--cc:${colorVar(c)}"><div class="path-bg" style="background-image:url(assets/map/${bossKey(c) || 'x'}.webp),url(assets/map/pradera.webp)"></div>
       <svg class="path-line" viewBox="0 0 100 ${n * ROW}" preserveAspectRatio="none" aria-hidden="true"><path class="todo" d="${all}"/>${when(walked, `<path class="walked" d="${walked}"/>`)}</svg>
       ${nodes}</div>
     <div class="map">${viewLevel(c, c.levels[sel], sel, current, true)}</div></section>`;
