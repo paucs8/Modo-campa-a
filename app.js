@@ -539,7 +539,7 @@ const ui = {
   view: 'home', editing: false, open: {}, armed: null,
   addingCampaign: false, newIcon: 'star', newColor: 'pink',
   draft: storage.get(STORAGE.draft), sync: 'local', exForm: null, account: false,
-  addingReward: false, bossHit: null,
+  bossHit: null,
   ranking: null, rankingState: 'idle', rankTab: 'week', onboardCamps: { fisico: true, carnet: false }, profileExtras: true, prevCols: true, lookTab: 'cara', playerId: null, nudgeQueue: [], ideas: null, ideasState: 'idle', feed: null, feedState: 'idle', duels: null, duelsState: 'idle', vouchers: null, vouchersState: 'idle', invite: null, duelForm: { metric: 'xp', stake: 50 }, isAdmin: false, ideaKind: 'campana',
 };
 
@@ -2223,7 +2223,6 @@ function viewHero() {
     <p class="say mood-${m.kind}">${esc(m.line)}</p>
     <div class="hero-stats"><button class="coins-btn" data-act="open" data-id="shop" aria-label="Ir a la tienda">${coinBadge(coins(), 'coins')}</button></div></section>`;
 }
-const viewDaySwitch = () => `<div class="day-switch" role="tablist" aria-label="Día que apuntas">${dayOptions().map(i => `<button role="tab" data-act="logDay" data-k="${i}" aria-selected="${(ui.logDay || 0) === i}">${dayChip(i)}</button>`).join('')}</div>`;
 function viewLogBanner() {
   if (!ui.logDay) return '';
   const d = new Date(logDate() + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' });
@@ -2720,16 +2719,6 @@ function viewExerciseForm(r, x, inSession) {
 }
 const formOpenFor = (routineId, exId = null) => ui.exForm && ui.exForm.routine === routineId && ui.exForm.id === exId;
 
-function viewRoutine(r) {
-  const editing = ui.editing;
-  return html`<div class="rt"><div class="rt-h"><b>${esc(r.name)}</b><button class="btn primary" data-act="startSession" data-id="${r.id}">Empezar</button></div>
-    <ul class="exl">${r.exercises.map(x => {
-      if (formOpenFor(r.id, x.id) && !ui.exForm.inSession) return `<li class="formli">${viewExerciseForm(r, x, false)}</li>`;
-      const best = exerciseStats(x.id).best;
-      return `<li><button class="exname" data-act="editExercise" data-r="${r.id}" data-id="${x.id}" aria-label="Editar ${esc(x.name)}">${esc(x.name)} <small>${scheme(x)}</small></button>${best ? `<button class="pr" data-act="openStats" data-id="${x.id}" aria-label="Ver progreso de ${esc(x.name)}">${GLYPH.chart}${esc(setText(best))}</button>` : '<small>Sin datos</small>'}</li>`;
-    })}${when(!r.exercises.length, '<li><small>Sin ejercicios todavía</small></li>')}</ul>
-    ${formOpenFor(r.id) && !ui.exForm.inSession ? viewExerciseForm(r, null, false) : `<button class="btn add-ex" data-act="newExercise" data-r="${r.id}">+ Ejercicio</button>`}</div>`;
-}
 function viewRoutines() {
   const lastOf = r => { const se = [...S.sessions].reverse().find(x => x.routine === r.id); return se ? shortDate(se.d) : null; };
   const rows = S.routines.map(r => html`<li><button class="rt-row" data-act="openRoutine" data-id="${r.id}"><span class="txt"><b>${esc(r.name)}</b><small>${r.clase ? `Clase · ~${claseDefault(r)} min` : `${r.exercises.length} ${r.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`}${lastOf(r) ? ' · última vez ' + lastOf(r) : ''}</small></span><span class="go">${GLYPH.chev}</span></button></li>`).join('');
@@ -2969,9 +2958,6 @@ function showWorkoutSummary(sum) {
   document.body.appendChild(el);
 }
 const sessionOpen = () => !!ui.draft && (ui.draft.routine === FREE || S.routines.some(r => r.id === ui.draft.routine));
-function viewBody() {
-  return sessionOpen() ? viewSession() : viewWeight() + viewTraining() + viewRoutines();
-}
 
 // --- Mapa de niveles
 function viewMission(c, l, m) {
@@ -3501,16 +3487,7 @@ const actions = {
     if (!on && wearing().length >= SHOW_MAX) { toast(`Como mucho ${SHOW_MAX} a la vez: quita otro primero`); return; }
     update(s => { s.unequipped = on ? [...new Set([...s.unequipped, k])] : s.unequipped.filter(x => x !== k); }, { reward: false });
   },
-  buyReward: el => {
-    const r = S.rewards.find(x => x.id === el.dataset.id);
-    if (!r || coins() < r.cost) return;
-    if (ui.armed !== 'buy:' + r.id) { ui.armed = 'buy:' + r.id; render(); return; }
-    ui.armed = null;
-    update(s => s.purchases.push({ id: uid(), rewardId: r.id, name: r.name, cost: r.cost, d: today() }), { reward: false });
-    toast(`¡Disfrútalo! −${r.cost} monedas`);
-  },
-  addRewardForm: repaint(() => { ui.addingReward = true; }),
-  deleteReward: el => confirmTwice(el.dataset.id, s => { s.rewards = s.rewards.filter(x => x.id !== el.dataset.id); }),
+
   deletePurchase: el => confirmTwice(el.dataset.id, s => {
     const p = s.purchases.find(x => x.id === el.dataset.id);
     if (p && p.wardrobe) s.wardrobe = s.wardrobe.filter(k => k !== p.wardrobe);
@@ -3667,7 +3644,6 @@ const actions = {
     const q = S.qmPref || { mins: 45, type: 'fuerza' }; ui.qmark = { mins: q.mins, type: qmType(q) }; render();
   },
   qmMins: el => { ui.qmark.mins = +el.dataset.k; render(); },
-  qmInt: el => { ui.qmark.int = el.dataset.k; render(); },
   qmType: el => { ui.qmark.type = el.dataset.k; ui.qmark.int = QM_TYPES[el.dataset.k].int; render(); },
   // Abre la pestaña con el rato y la intensidad de la última vez ya puestos: si es igual, un toque más y listo
   quickTrained: () => { const q = S.qmPref || { mins: 45, type: 'fuerza' }; ui.qmark = { mins: q.mins, type: qmType(q) }; render(); },
@@ -4148,13 +4124,7 @@ const forms = {
     update(s => { s.name = name.slice(0, 24); }, { reward: false });
     toast('Perfil guardado');
   },
-  addReward: (f, F) => {
-    const name = F.n.value.trim(), cost = Math.max(10, Math.round(num(F.c.value) || 0));
-    if (!name || !cost) return;
-    ui.addingReward = false;
-    update(s => s.rewards.push(reward(name, cost)), { reward: false });
-    toast('Premio añadido');
-  },
+
   signIn: async (f, F) => {
     const { error } = await cloud.client.auth.signInWithPassword({ email: F.email.value.trim(), password: F.password.value });
     if (error) { ui.authMsg = { text: authError(error) }; toast(authError(error)); render(); } else { ui.authMsg = null; toast('Conectado. Sincronizando…'); }
@@ -4272,6 +4242,9 @@ document.addEventListener('keydown', ev => {
 
 render();
 document.body.classList.add('ready');
+// Solo para las pruebas automáticas (tests/full.mjs abre la app con ?prueba)
+if (/[?&]prueba\b/.test(location.search)) window.__app = { get S() { return S; }, ui, cloud, update, render, actions, persist, totalXP, weekXP, progress, isDone, missionXP,
+  bossFinite, bossStage, bossArt, boss, TEMPLATES, TEMPLATE_GOALS, fromTemplate, goalOf, applyGoal, bankTotal, wearing, loadShared, sharedPayload, mergeShared, levelsAll, COUNTERS };
 useShields();
 initCloud();
 // La plaza 3D se descarga en segundo plano para que el ranking abra al momento
