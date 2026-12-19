@@ -873,7 +873,7 @@ async function publishProfile() {
   const xp = totalXP();
   const row = { user_id: cloud.user.id, name: S.name.slice(0, 24), color: S.color, level: levelOf(xp), xp,
     week: mondayKey(), week_xp: weekXP(), streak: activeStreak(), chests_week: chestsThisWeek(), updated_at: new Date().toISOString() };
-  const extras = { photo: S.photo, look: Object.assign({}, S.look, { items: wearing(), avatar: S.avatarUrl || null, wx: { w: mondayKey(), p: Object.entries(xpParts(mondayKey())).sort((a, b) => b[1] - a[1]).slice(0, 8) }, wk: groupMine(), td: { d: today(), left: Math.max(0, QUEST_NEED - questsDone()), chest: !!(S.daily[today()] || {}).chest, active: activeDays().has(today()) } }) }, prev = { prev_week: lastMondayKey(), prev_week_xp: myPrevWeekXP() };
+  const extras = { photo: S.photo, look: Object.assign({}, S.look, { items: wearing(), avatar: S.avatarUrl || null, wx: { w: mondayKey(), p: Object.entries(xpParts(mondayKey())).sort((a, b) => b[1] - a[1]).slice(0, 8) }, wk: groupMine(), gw: Object.keys(S.groupWins || {}).slice(-30), td: { d: today(), left: Math.max(0, QUEST_NEED - questsDone()), chest: !!(S.daily[today()] || {}).chest, active: activeDays().has(today()) } }) }, prev = { prev_week: lastMondayKey(), prev_week_xp: myPrevWeekXP() };
   // Si a la tabla le faltan columnas (SQL sin ejecutar), se publica lo que se pueda
   const tries = [[ui.profileExtras, ui.prevCols], [ui.profileExtras, false], [false, false]].filter(([e, p], i, a) => i === 0 || (e !== a[0][0] || p !== a[0][1]));
   let error = null;
@@ -2115,10 +2115,14 @@ function groupChallenge() {
   if (rows.length < 2) return null;
   // Cuenta a los que han jugado esta semana o la anterior, para que los que no entran no suban el objetivo
   const n = Math.max(2, rows.filter(r => r.me || r.week === mon || r.week === prev).length);
-  const kind = GROUP_KINDS[hash(mon) % GROUP_KINDS.length], target = kind.per * n;
+  const kind = GROUP_KINDS[hash(mon) % GROUP_KINDS.length];
+  // Evoluciona: cada vez que el grupo ya lo tumbó otra semana, vuelve en la fase siguiente y con más vida
+  const won = new Set([...Object.keys(S.groupWins || {}), ...rows.flatMap(r => (r.look && Array.isArray(r.look.gw) ? r.look.gw : []))]);
+  const stage = Math.min(4, 1 + [...won].filter(w => w < mon && GROUP_KINDS[hash(w) % GROUP_KINDS.length] === kind).length);
+  const target = Math.round(kind.per * n * (1 + 0.25 * (stage - 1)));
   const parts = rows.map(r => ({ r, v: kind.val(r) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
   const total = parts.reduce((a, x) => a + x.v, 0);
-  return { mon, kind, target, total, parts, done: total >= target, claimed: !!(S.groupWins || {})[mon] };
+  return { mon, kind, stage, target, total, parts, done: total >= target, claimed: !!(S.groupWins || {})[mon] };
 }
 // ---------- Primeros pasos: un reto corto para que quien empieza no se pierda ----------
 const STARTER_PRIZE = { coins: 50, shields: 1 };
@@ -2149,8 +2153,8 @@ function viewGroupChallenge() {
   const hp = Math.max(0, g.target - g.total), p = hp / g.target, daysLeft = 7 - (dayNum(today()) - dayNum(g.mon));
   const top = g.parts[0];
   return html`<section class="panel nofold gboss ${g.done ? 'dead' : ''}"><div class="gb-head"><span class="label">Jefe de la semana</span><span class="label">${g.done ? '¡Derrotado!' : `quedan ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`}</span></div>
-    <div class="gb-main"><img class="gb-img" src="assets/bosses/${g.kind.img}.png" alt="" onerror="this.onerror=null;this.src='${IMG.boss}'">
-      <div class="gb-txt"><b class="gb-name">${g.kind.boss}</b><small>${g.kind.how}. Entre todos tenéis que quitarle ${g.target}.</small>
+    <div class="gb-main"><img class="gb-img" src="${g.stage > 1 ? `assets/bosses/evo/${g.kind.img}_f${g.stage}.webp` : `assets/bosses/${g.kind.img}.png`}" alt="" onerror="this.onerror=null;this.src='assets/bosses/${g.kind.img}.png'">
+      <div class="gb-txt"><b class="gb-name">${g.kind.boss}${g.stage > 1 ? ' ' + ['', '', 'II', 'III', 'IV'][g.stage] : ''}</b>${g.stage > 1 ? `<small class="gb-evo">Ha vuelto más fuerte: fase ${g.stage}</small>` : ''}<small>${g.kind.how}. Entre todos tenéis que quitarle ${g.target}.</small>
         <div class="gb-hp" role="progressbar" aria-valuenow="${hp}" aria-valuemin="0" aria-valuemax="${g.target}" aria-label="Vida del jefe"><i style="width:${(p * 100).toFixed(1)}%"></i><b class="num">${g.done ? 'KO' : `${hp}/${g.target} de vida`}</b></div></div></div>
     ${when(g.parts.length, `<div class="g-parts"><span class="label">Golpes</span>${g.parts.map(({ r, v }) => `<span class="g-p ${top && r === top.r && !g.done ? 'mvp' : ''}">${avatar(r)}<b class="num">−${v}</b></span>`).join('')}</div>`)}
     ${g.done ? (g.claimed ? `<p class="hint">Botín recogido: +${GROUP_PRIZE.coins} monedas y +${GROUP_PRIZE.xp} XP para cada uno.</p>` : `<button class="btn primary" data-act="groupClaim">Recoger el botín: +${GROUP_PRIZE.coins} monedas · +${GROUP_PRIZE.xp} XP</button>`)

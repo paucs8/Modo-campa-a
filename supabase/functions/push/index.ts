@@ -41,7 +41,7 @@ const madrid = () => {
 const hash = (str: string) => [...str].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
 const addDays = (d: string, n: number) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const mondayOf = (d: string) => addDays(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
-type Prof = { user_id: string; week?: string; week_xp?: number; chests_week?: number; look?: { wk?: { w: string; trains: number; active: number } } };
+type Prof = { user_id: string; week?: string; week_xp?: number; chests_week?: number; look?: { wk?: { w: string; trains: number; active: number }; gw?: string[] } };
 const BOSSES = [
   { per: 2, boss: 'El Sofá', val: (r: Prof, mon: string) => (r.look?.wk?.w === mon ? r.look.wk.trains || 0 : 0) },
   { per: 4, boss: 'La Pereza', val: (r: Prof, mon: string) => (r.look?.wk?.w === mon ? r.look.wk.active || 0 : 0) },
@@ -54,7 +54,11 @@ async function bossAlert(day: string) {
   const all = (rows || []) as Prof[];
   if (all.length < 2) return 0;
   const n = Math.max(2, all.filter(r => r.week === mon || r.week === prev).length);
-  const kind = BOSSES[hash(mon) % BOSSES.length], target = kind.per * n;
+  const kind = BOSSES[hash(mon) % BOSSES.length];
+  // Igual que en la app: cada vez que el grupo ya lo tumbó, vuelve con un 25 % más de vida (hasta la fase 4)
+  const won = new Set(all.flatMap(r => (Array.isArray(r.look?.gw) ? r.look!.gw! : [])));
+  const fase = Math.min(4, 1 + [...won].filter(w => w < mon && BOSSES[hash(w) % BOSSES.length] === kind).length);
+  const target = Math.round(kind.per * n * (1 + 0.25 * (fase - 1)));
   const total = all.reduce((a, r) => a + kind.val(r, mon), 0), hp = target - total;
   const stage = hp <= 0 ? 'ko' : hp <= target * 0.35 && total > 0 ? 'low' : '';
   if (!stage) return 0;
@@ -64,9 +68,10 @@ async function bossAlert(day: string) {
   const already = new Set((done || []).map((d: { to_id: string }) => d.to_id));
   const users = [...new Set(((subs || []) as Sub[]).map(s => s.user_id))].filter(u => !already.has(u));
   const left = 7 - Math.round((Date.parse(day) - Date.parse(mon)) / 864e5);
+  const name = kind.boss + (fase > 1 ? ' ' + ['', '', 'II', 'III', 'IV'][fase] : '');
   const msg = stage === 'ko'
-    ? { title: `⚔️ ¡Habéis tumbado a ${kind.boss}!`, body: 'Entra a recoger el botín: monedas y XP para cada uno.' }
-    : { title: `👹 A ${kind.boss} le queda poca vida`, body: left > 1 ? `Entre todos casi lo tenéis. Quedan ${left} días para rematarlo.` : 'Hoy es el último día para rematarlo entre todos.' };
+    ? { title: `⚔️ ¡Habéis tumbado a ${name}!`, body: 'Entra a recoger el botín: monedas y XP para cada uno.' }
+    : { title: `👹 A ${name} le queda poca vida`, body: left > 1 ? `Entre todos casi lo tenéis. Quedan ${left} días para rematarlo.` : 'Hoy es el último día para rematarlo entre todos.' };
   let sent = 0;
   for (const u of users) {
     sent += await sendTo(((subs || []) as Sub[]).filter(s => s.user_id === u), { ...msg, url: './', tag: 'boss' });
