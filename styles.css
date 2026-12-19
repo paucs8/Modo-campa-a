@@ -1551,3 +1551,16 @@ img[src$="cofre.png"],img[src$="cofre-abierto.png"]{image-rendering:auto}
 .coop-sheet h3{margin:4px 0 8px}
 .coop-camp{font-weight:700;font-size:18px;margin:0 0 6px}
 .coop-sheet .edit-row{margin-top:14px}
+/* Iconos pintados del HUD */
+.hic{width:1.3em;height:1.3em;object-fit:contain;vertical-align:-.3em;display:inline-block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.pill .hic{margin-right:4px;width:1.35em;height:1.35em}
+.hic.big{width:40px;height:40px;vertical-align:middle}
+.hic.huge{width:72px;height:72px}
+.hero-stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hstat{display:inline-flex;align-items:center;gap:4px;padding:6px 10px 6px 7px;border-radius:999px;background:rgba(0,0,0,.18);font-weight:800}
+.hstat .hic{width:22px;height:22px;vertical-align:middle}
+.shield-ico .hic.big{width:46px;height:46px}
+.podium .medal{width:24px;height:24px;margin-bottom:1px}
+.tq-check .hic{width:22px;height:22px;vertical-align:middle}
+.fi-ico .hic{width:18px;height:18px;vertical-align:middle}
+.coop-hero .hic.huge{width:72px;height:72px}

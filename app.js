@@ -52,6 +52,8 @@ const GLYPH = {
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.5 14.2 9.8 22.5 12 14.2 14.2 12 22.5 9.8 14.2 1.5 12 9.8 9.8z"/></svg>',
 };
 
+/** Iconos pintados del HUD (assets/hud): mismo estilo que los jefes, en lugar de emojis. */
+const ic = (n, cls = '') => `<img class="hic ${cls}" src="assets/hud/${n}.webp" alt="" aria-hidden="true" loading="lazy">`;
 const COLORS = ['lilac', 'orange', 'blue', 'lime', 'pink'];
 const RANKS = ['Novato', 'Aprendiz', 'Explorador', 'Veterano', 'Élite', 'Maestro', 'Leyenda'];
 const ITEMS = [
@@ -1171,7 +1173,7 @@ function viewCoopSheet() {
   const seen = S.coopSeen || [], inv = (ui.coopInvites || []).find(r => !seen.includes(r.id));
   if (inv) { const from = (inv.names || {})[inv.created_by] || 'Alguien';
     return html`<div class="sheet-bg" data-act="coopSheetClose" data-id="${inv.id}"></div><section class="sheet coop-sheet" role="dialog" aria-label="Invitación a una campaña doble"><div class="sheet-grip"></div>
-      <div class="coop-hero">🤝</div><h3>${esc(from)} quiere hacer una campaña contigo</h3>
+      <div class="coop-hero">${ic('doble', 'huge')}</div><h3>${esc(from)} quiere hacer una campaña contigo</h3>
       <p class="coop-camp">«${esc(inv.data.name)}»</p>
       <p class="hint">Tendréis las mismas misiones y el mismo jefe. Cualquiera de los dos puede marcar, lo veis al momento y la XP os la lleváis los dos.</p>
       <div class="edit-row"><button class="btn primary wide" data-act="coopAccept" data-id="${inv.id}">Unirme</button><button class="btn ghost" data-act="coopDecline" data-id="${inv.id}">No, gracias</button></div>
@@ -1179,7 +1181,7 @@ function viewCoopSheet() {
   const mates = (ui.ranking || []).filter(r => r.user_id !== cloud.user.id);
   if (S.coopNews || !mates.length) return '';
   return html`<div class="sheet-bg" data-act="coopSheetClose"></div><section class="sheet coop-sheet" role="dialog" aria-label="Novedad: campañas dobles"><div class="sheet-grip"></div>
-    <div class="coop-hero">🤝</div><span class="label">Novedad</span><h3>Campañas dobles</h3>
+    <div class="coop-hero">${ic('doble', 'huge')}</div><span class="label">Novedad</span><h3>Campañas dobles</h3>
     <p>Ahora puedes hacer una campaña con quien quieras del grupo: las mismas misiones, el mismo jefe y la XP para los dos.</p>
     <p class="hint">Por ejemplo: ahorrar para algo juntos, preparar una carrera, aprender un idioma o captar clientes. Al crear una campaña, elige con quién en «¿Con quién?».</p>
     <div class="edit-row"><button class="btn primary wide" data-act="coopTry">Crear una</button><button class="btn ghost" data-act="coopSheetClose">Luego</button></div></section>`;
@@ -1188,7 +1190,7 @@ function viewCoopInvites() {
   const list = ui.coopInvites || [];
   if (!list.length) return '';
   return list.map(r => { const from = (r.names || {})[r.created_by] || 'Alguien';
-    return html`<section class="panel coop-inv"><b>🤝 ${esc(from)} te invita a una campaña doble</b><small>«${esc(r.data.name)}»: mismas misiones y mismo jefe para los dos. La XP os la lleváis los dos.</small>
+    return html`<section class="panel coop-inv"><b>${ic('doble')} ${esc(from)} te invita a una campaña doble</b><small>«${esc(r.data.name)}»: mismas misiones y mismo jefe para los dos. La XP os la lleváis los dos.</small>
       <div class="edit-row"><button class="btn primary" data-act="coopAccept" data-id="${r.id}">Unirme</button><button class="btn ghost" data-act="coopDecline" data-id="${r.id}">No, gracias</button></div></section>`; }).join('');
 }
 /* ---------- Duelos 1 contra 1: una semana, quien más XP o más entrenos, con monedas en juego ---------- */
@@ -1349,7 +1351,7 @@ function checkOvertakes(weekBefore, weekAfter) {
 
 /* ---------- Muro de actividad: lo que va consiguiendo cada uno, con reacciones ---------- */
 const REACTIONS = ['🔥', '💪', '👏'];
-const FEED_ICON = { invite: '🎁', duel: '⚔️', level: '⭐', campaign: '🏁', boss: '⚔️', workout: '🏋️', record: '🏆', chest: '💰', player: '🆙' };
+const FEED_ICON = { invite: 'regalo', duel: 'duelo', level: 'xp', campaign: 'diana', boss: 'jefe', workout: 'pesa', record: 'trofeo', chest: 'hucha', player: 'xp' };
 /** Publica un logro en el muro (una sola vez por clave, para no repetir si desmarcas y vuelves a marcar). */
 function postFeed(kind, text, key) {
   if (!cloud.user || ui.feedState === 'missing') return;
@@ -1470,7 +1472,7 @@ function maybeShowRecap() {
   const top = rows.slice(0, 3), order = [1, 0, 2].filter(i => top[i]);
   const el = document.createElement('div');
   el.className = 'lvlup recap-pop';
-  el.innerHTML = html`<div><span class="pill">${GLYPH.trophy}Semana terminada</span><h2>${won ? '¡Has ganado la semana!' : `Ganó ${esc(rows[0].name)}`}</h2>
+  el.innerHTML = html`<div><span class="pill">${ic('trofeo')}Semana terminada</span><h2>${won ? '¡Has ganado la semana!' : `Ganó ${esc(rows[0].name)}`}</h2>
     <div class="mini-podium">${order.map(i => `<div class="mp mp${i + 1}">${illImg(illOf(top[i]) || '', Character.image(top[i].look || Character.BASE, { items: (top[i].look && top[i].look.items) || [], mood: i === 0 ? 'fire' : 'happy' }), 'ill-img', top[i].look && top[i].look.items)}<span class="mp-block"><b>${i + 1}</b><small class="num">${top[i].last_xp} XP</small></span><span class="mp-name">${esc(top[i].name)}</span></div>`).join('')}</div>
     <p class="hint on-lilac">${pos < 0 ? 'La semana pasada no sumaste XP. Esta semana empieza de cero para todos.' : won ? 'Ya puedes ponerte la corona en tu perfil.' : `Quedaste ${pos + 1}º de ${rows.length}. Esta semana empieza de cero.`}</p>
     <button class="btn dark wide">${won ? 'Ponerme la corona' : 'A por esta semana'}</button></div>`;
@@ -1983,7 +1985,7 @@ function viewRankTeaser() {
   if (!cloud.user || ui.rankingState !== 'ok') return '';
   const rows = rankedPlayers('week'), pos = rows.findIndex(r => r.me);
   if (pos < 0) return '';
-  if (rows.length < 2) return html`<button class="teaser" data-act="open" data-id="ranking"><span class="teaser-ico">${GLYPH.trophy}</span><span class="txt"><b>Tu liga está vacía</b><small>Invita a alguien y competid por la semana</small></span><span class="go">${GLYPH.chev}</span></button>`;
+  if (rows.length < 2) return html`<button class="teaser" data-act="open" data-id="ranking"><span class="teaser-ico">${ic('trofeo', 'big')}</span><span class="txt"><b>Tu liga está vacía</b><small>Invita a alguien y competid por la semana</small></span><span class="go">${GLYPH.chev}</span></button>`;
   const ahead = pos > 0 ? rows[pos - 1] : null, me = rows[pos];
   const sub = ahead ? `A ${ahead.week_xp - me.week_xp + 1} XP de pasar a ${esc(ahead.name)}` : `Le sacas ${me.week_xp - rows[1].week_xp} XP a ${esc(rows[1].name)}`;
   return html`<button class="teaser ${pos === 0 ? 'first' : ''}" data-act="open" data-id="ranking"><span class="teaser-pos num">${pos + 1}º</span>
@@ -2018,7 +2020,7 @@ function viewPlaza(rows) {
   // Con WebGL va la plaza 3D (se monta después de pintar); si no, la de siempre
   if (canP3()) { ui.p3rows = rows.slice(0, 16).map(r => p3Row(r, `${score(r)} XP`)); return `<section class="plaza p3" data-p3 aria-label="Plaza del ranking">${p3 ? '' : '<div class="p3-wait"><img src="assets/cofre.png" alt=""><span>Montando la plaza…</span></div>'}</section>`; }
   return html`<section class="plaza plaza3d">
-    ${podium.map((r, i) => `<span class="podium p${i + 1}" style="left:${blocks[i].x}%;height:${blocks[i].h}%"><b>${i + 1}</b><small class="num">${score(r)} XP</small></span>`)}
+    ${podium.map((r, i) => `<span class="podium p${i + 1}" style="left:${blocks[i].x}%;height:${blocks[i].h}%">${ic(['oro', 'plata', 'bronce'][i], 'medal')}<b>${i + 1}</b><small class="num">${score(r)} XP</small></span>`)}
     ${podium.map((r, i) => person(r, blocks[i].x, blocks[i].h, 1, i === 0 ? 'first on-podium' : 'on-podium'))}
     ${placed.map(([r, p, extra]) => person(r, p.x, p.b, p.s, extra))}
     ${when(hidden > 0, `<span class="plaza-more">+${hidden}</span>`)}
@@ -2050,7 +2052,7 @@ function viewPlayer() {
   const items = ALL_ITEMS.filter(i => ((r.look && r.look.items) || []).includes(i.key));
   return html`<section class="c-hero player-hero" style="--hero-bg:${bg};--hero-ink:${ink}" data-ink="${ink === '#111111' ? 'dark' : 'light'}">
       <div class="player-top"><div class="player-char ${'m-' + m}">${illOf(r) ? illImg(illOf(r), playerPixel(r), 'ill-img', r.look && r.look.items) : `<img src="${playerPixel(r)}" alt="">`}</div>
-        <div class="player-info"><span class="pill">${GLYPH.trophy}${pos}º esta semana</span><h2>${esc(r.name)}</h2><p>Nivel ${r.level} · ${rankFor(r.level)}</p><p class="mood-chip">${MOOD_TEXT[m]}</p></div></div></section>
+        <div class="player-info"><span class="pill">${ic(pos <= 3 ? ['oro', 'plata', 'bronce'][pos - 1] : 'trofeo')}${pos}º esta semana</span><h2>${esc(r.name)}</h2><p>Nivel ${r.level} · ${rankFor(r.level)}</p><p class="mood-chip">${MOOD_TEXT[m]}</p></div></div></section>
     <section class="panel"><h3>Esta semana</h3>
       <div class="trio"><div><b class="num">${r.week_xp}</b><span>XP</span></div><div><b class="num">${r.streak}</b><span>${r.streak === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b class="num">${r.chests_week}</b><span>${r.chests_week === 1 ? 'cofre' : 'cofres'}</span></div></div>
       ${(() => { const parts = weekPartsOf(r), max = Math.max(1, ...parts.map(p => p[1]));
@@ -2084,13 +2086,13 @@ function viewDuelCard(d) {
   const meta = DUEL_METRIC[d.metric] || DUEL_METRIC.xp, stake = d.stake ? `${coinBadge(d.stake)} en juego` : 'Sin apuesta, solo el orgullo';
   if (d.status === 'pending') {
     const incoming = !iAmChallenger(d);
-    return html`<li class="duel pending"><div class="duel-h"><span class="pill">⚔️ ${incoming ? 'Te han retado' : 'Reto enviado'}</span><small>${stake}</small></div>
+    return html`<li class="duel pending"><div class="duel-h"><span class="pill">${ic('duelo')}${incoming ? 'Te han retado' : 'Reto enviado'}</span><small>${stake}</small></div>
       <p><b>${esc(incoming ? rival.name : 'Tú')}</b> ${incoming ? 'te reta' : `has retado a <b>${esc(rival.name)}</b>`} a una semana de <b>${meta.desc}</b>. Si acepta, empieza el lunes ${shortDate(nextMonday())}.</p>
       <div class="edit-row">${incoming ? `<button class="btn primary" data-act="acceptDuel" data-id="${d.id}">Aceptar</button><button class="btn ghost" data-act="declineDuel" data-id="${d.id}">Rechazar</button>`
         : `<small class="hint">Esperando a que acepte…</small><button class="btn ghost" data-act="declineDuel" data-id="${d.id}">Cancelar</button>`}</div></li>`;
   }
   if (today() < d.start_day) {
-    return html`<li class="duel soon"><div class="duel-h"><span class="pill">⚔️ ${meta.name}</span><small>Empieza el lunes ${shortDate(d.start_day)}</small></div>
+    return html`<li class="duel soon"><div class="duel-h"><span class="pill">${ic('duelo')}${meta.name}</span><small>Empieza el lunes ${shortDate(d.start_day)}</small></div>
       <p>Contra <b>${esc(rival.name)}</b>, de lunes a domingo. Lo que hagáis antes no cuenta.</p><small class="hint">${stake}</small></li>`;
   }
   const { mine, theirs } = duelScores(d), max = Math.max(1, mine, theirs), over = today() >= d.end_day;
@@ -2098,7 +2100,7 @@ function viewDuelCard(d) {
   const res = S.duelsSettled[d.id];
   const status = over ? (res === 'win' || mine > theirs ? '¡Has ganado!' : res === 'loss' || mine < theirs ? 'Has perdido' : 'Empate') : left <= 1 ? 'Último día' : `Quedan ${left} días`;
   const side = (p, v, cls) => `<div class="duel-side ${cls}">${avatar(p)}<b class="num">${v}</b><small>${esc(p.name)}</small><div class="duel-bar"><i style="width:${v / max * 100}%"></i></div></div>`;
-  return html`<li class="duel ${over ? 'over' : ''} ${mine > theirs ? 'ahead' : mine < theirs ? 'behind' : ''}"><div class="duel-h"><span class="pill">⚔️ ${meta.name}</span><small>${status}</small></div>
+  return html`<li class="duel ${over ? 'over' : ''} ${mine > theirs ? 'ahead' : mine < theirs ? 'behind' : ''}"><div class="duel-h"><span class="pill">${ic('duelo')}${meta.name}</span><small>${status}</small></div>
     <div class="duel-vs">${side(me, mine, 'me')}<span class="vs">VS</span>${side(who, theirs, 'them')}</div><small class="hint">${stake} · ${meta.unit === 'XP' ? 'XP sumada' : 'Días entrenados'} desde ${shortDate(d.start_day)}</small></li>`;
 }
 function viewVoucher(v) {
@@ -2137,7 +2139,7 @@ function viewDuels() {
     const others = (ui.ranking || []).filter(r => r.user_id !== cloud.user.id).slice(0, 8);
     if (!others.length) return '';
     return html`<section class="duels duel-teaser"><div class="edit-row spread"><h2 class="sec-t">Duelos</h2></div><p class="hint">Reta a alguien a ver quién saca más XP o más entrenos esta semana. Os podéis jugar monedas.</p>
-      <div class="chips">${others.map(o => `<button class="chip-btn" data-act="openPlayer" data-duel="1" data-id="${esc(o.user_id)}">${avatar(o)}⚔️ ${esc(o.name)}</button>`).join('')}</div></section>`;
+      <div class="chips">${others.map(o => `<button class="chip-btn" data-act="openPlayer" data-duel="1" data-id="${esc(o.user_id)}">${avatar(o)}${ic('duelo')} ${esc(o.name)}</button>`).join('')}</div></section>`;
   }
   return html`<section class="duels"><div class="edit-row spread"><h2 class="sec-t">Duelos</h2></div><ul class="duel-list">${recent.map(viewDuelCard)}</ul></section>`;
 }
@@ -2149,7 +2151,7 @@ function viewDuelForm(r) {
   return html`<section class="panel duel-form"><h3>Retar a un duelo</h3><p class="hint">Una semana entera, de lunes a domingo. Empieza el lunes ${shortDate(nextMonday())} si acepta.</p>
     <div class="chips">${Object.entries(DUEL_METRIC).map(([k, m]) => `<button class="chip-btn" data-act="duelMetric" data-k="${k}" aria-pressed="${f.metric === k}">${m.name}</button>`).join('')}</div>
     <span class="label">Apuesta</span><div class="chips">${DUEL_STAKES.map(v => `<button class="chip-btn" data-act="duelStake" data-k="${v}" aria-pressed="${f.stake === v}" ${v > have ? 'disabled' : ''}>${v ? v + ' monedas' : 'Nada'}</button>`).join('')}</div>
-    <button class="btn primary wide" data-act="challenge" data-id="${esc(r.user_id)}">⚔️ Retar a ${esc(r.name)}</button></section>`;
+    <button class="btn primary wide" data-act="challenge" data-id="${esc(r.user_id)}">${ic('duelo')} Retar a ${esc(r.name)}</button></section>`;
 }
 function viewFeedItem(f) {
   const who = (ui.ranking || []).find(r => r.user_id === f.user_id) || { name: f.name, color: '#C7B5FF', user_id: f.user_id };
@@ -2158,7 +2160,7 @@ function viewFeedItem(f) {
     const n = reacts.filter(r => r.emoji === e).length, mine = reacts.some(r => r.emoji === e && cloud.user && r.user_id === cloud.user.id);
     return `<button class="react ${mine ? 'on' : ''}" data-act="react" data-id="${f.id}" data-k="${e}" aria-pressed="${mine}" aria-label="Reaccionar ${e}">${e}${n ? `<span class="num">${n}</span>` : ''}</button>`;
   }).join('');
-  return html`<li class="fi k-${esc(f.kind)}"><button class="fi-ava" data-act="openPlayer" data-id="${esc(f.user_id)}" aria-label="Perfil de ${esc(who.name)}">${avatar(who)}<span class="fi-ico" aria-hidden="true">${FEED_ICON[f.kind] || '⭐'}</span></button>
+  return html`<li class="fi k-${esc(f.kind)}"><button class="fi-ava" data-act="openPlayer" data-id="${esc(f.user_id)}" aria-label="Perfil de ${esc(who.name)}">${avatar(who)}<span class="fi-ico" aria-hidden="true">${ic(FEED_ICON[f.kind] || 'xp')}</span></button>
     <div class="fi-body"><p><b>${me ? 'Tú' : esc(who.name || f.name || 'Alguien')}</b> ${esc(me ? f.text.replace(/^ha /, 'has ') : f.text)}</p>
       <div class="fi-foot"><small>${ago(f.created_at)}</small><div class="reacts">${chips}</div></div></div></li>`;
 }
@@ -2182,7 +2184,7 @@ function viewXpFrom(rows) {
 }
 function viewRanking() {
   const left = daysLeftInWeek(), tab = ui.rankTab;
-  const head = html`<section class="c-hero rank-hero"><span class="pill">${GLYPH.trophy}Ranking</span>
+  const head = html`<section class="c-hero rank-hero"><span class="pill">${ic('trofeo')}Ranking</span>
     <h2>${tab === 'week' ? 'Liga semanal' : 'Clasificación total'}</h2>
     <p>${tab === 'week' ? `Gana quien más XP sume de lunes a domingo. ${left === 1 ? 'Hoy es el último día' : `Quedan ${left} días`}.` : 'Toda la XP desde que empezasteis.'}</p>
     <div class="row"><div class="seg-tabs" role="tablist">
@@ -2217,11 +2219,12 @@ function viewHero() {
   const xp = totalXP(), L = levelOf(xp), from = xpForLevel(L), to = xpForLevel(L + 1), p = (xp - from) / (to - from), m = mood();
   return html`<section class="hero" ${heroStyle()}>${viewAxis(m.kind)}
     <div class="hero-txt">
-      <span class="pill">${GLYPH.star}Nivel ${L}</span><h1>${rankFor(L)}</h1>
+      <span class="pill">${ic('xp')}Nivel ${L}</span><h1>${rankFor(L)}</h1>
       <div class="xpbar" role="progressbar" aria-valuenow="${pct(p)}" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso al siguiente nivel"><i style="width:${p * 100}%"></i></div>
       <small class="num">${xp} XP · faltan ${to - xp} para el nivel ${L + 1}</small></div>
     <p class="say mood-${m.kind}">${esc(m.line)}</p>
-    <div class="hero-stats"><button class="coins-btn" data-act="open" data-id="shop" aria-label="Ir a la tienda">${coinBadge(coins(), 'coins')}</button></div></section>`;
+    <div class="hero-stats"><button class="coins-btn" data-act="open" data-id="shop" aria-label="Ir a la tienda">${coinBadge(coins(), 'coins')}</button>
+      <span class="hstat" title="Racha de días seguidos">${ic('racha')}<b class="num">${activeStreak()}</b></span>${S.shields ? `<span class="hstat" title="Escudos de racha">${ic('escudo')}<b class="num">${S.shields}</b></span>` : ''}</div></section>`;
 }
 function viewLogBanner() {
   if (!ui.logDay) return '';
@@ -2272,13 +2275,13 @@ function viewWeek() {
 function viewCampaignCard(c) {
   const li = currentLevelIndex(c), l = c.levels[li], next = l && l.missions.find(m => !isDone(m)), p = campaignProgress(c);
   return html`<button class="cc" style="background:${colorVar(c)}" data-act="open" data-id="${c.id}"><span class="ico">${ICONS[c.icon] || ICONS.star}</span>
-    <span class="lv">${c.shared ? `🤝 ${esc(c.shared.withName)} · ` : ''}${c.paused ? '⏸ En espera · ' : ''}Nivel ${li + 1}${l ? ' · ' + esc(l.name) : ''}</span><b>${esc(c.name)}</b>
+    <span class="lv">${c.shared ? `${ic('doble')} ${esc(c.shared.withName)} · ` : ''}${c.paused ? '⏸ En espera · ' : ''}Nivel ${li + 1}${l ? ' · ' + esc(l.name) : ''}</span><b>${esc(c.name)}</b>
     ${next ? `<span class="next">Siguiente: ${esc(next.name)}</span>` : when(p >= 1, '<span class="next">Campaña completada</span>')}
     <span class="big num">${pct(p)}%</span>${bar(p)}</button>`;
 }
 function viewInventory() {
   const own = ownedItems(), worn = wearing(), pend = pendingPicks();
-  const choose = pend.length ? html`<div class="pick-item"><b>🎁 Nivel ${pend[0]}: elige un objeto</b><small>Te quedas con uno. Los otros podrán salirte al subir de nivel.</small>
+  const choose = pend.length ? html`<div class="pick-item"><b>${ic('regalo')} Nivel ${pend[0]}: elige un objeto</b><small>Te quedas con uno. Los otros podrán salirte al subir de nivel.</small>
     <div class="pick-opts">${pickOptions(pend[0]).map(i => `<button class="item got" data-act="pickItem" data-l="${pend[0]}" data-k="${i.key}"><img src="${itemImg(i.key)}" alt=""><small>${i.name}</small></button>`).join('')}</div>${pend.length > 1 ? `<small>Te quedan ${pend.length} por elegir.</small>` : ''}</div>` : '';
   return html`<section class="inv"><h3>Inventario <span>${own.size}/${ALL_ITEMS.length} objetos · ${worn.length}/${SHOW_MAX} a la vista</span></h3>${choose}<div class="items">${ALL_ITEMS.map(i => {
     const ok = own.has(i.key), on = worn.includes(i.key);
@@ -2290,11 +2293,11 @@ function viewInventory() {
 /** Hucha: cuánto lleváis y quién ha puesto qué. En una campaña doble la veis los dos. */
 function viewBank(c) {
   const b = c.bank, total = bankTotal(c), list = b.entries.filter(e => !e.del).slice(-6).reverse(), me = cloud.user && cloud.user.id;
-  if (!b.goal || ui.bankGoal === c.id) return html`<section class="panel bank"><h3>Hucha</h3>
+  if (!b.goal || ui.bankGoal === c.id) return html`<section class="panel bank"><h3>${ic('hucha')} Hucha</h3>
     <p class="hint">${c.tpl === 'casa' ? '¿Cuánto necesitáis juntar? Entrada y gastos de compra (notaría, impuestos…).' : '¿Cuánto quieres juntar?'}</p>
     <div class="inrow"><input id="bank-goal" type="number" inputmode="numeric" min="1" placeholder="Ej: 40000" value="${b.goal || ''}" aria-label="Objetivo en euros"><button class="btn primary" data-act="bankGoal">Guardar</button></div></section>`;
   const p = clamp(total / b.goal);
-  return html`<section class="panel bank"><h3>Hucha <button class="btn ghost sm" data-act="bankEditGoal">Cambiar objetivo</button></h3>
+  return html`<section class="panel bank"><h3>${ic('hucha')} Hucha <button class="btn ghost sm" data-act="bankEditGoal">Cambiar objetivo</button></h3>
     <div class="bank-big"><b class="num">${euros(total)}</b><small>de ${euros(b.goal)} · ${pct(p)}%</small></div>${bar(p)}
     <div class="inrow"><input id="bank-amt" type="number" inputmode="decimal" placeholder="Cantidad en €" aria-label="Cantidad"><button class="btn primary" data-act="bankAdd">＋ Añadir</button><button class="btn ghost" data-act="bankAdd" data-neg="1">Sacar</button></div>
     ${list.length ? `<ul class="bank-list">${list.map(e => `<li><span>${e.amt < 0 ? '↘' : '↗'} <b class="num">${euros(Math.abs(e.amt))}</b> · ${esc(e.who === me || !c.shared ? 'Tú' : e.name || '')}</span><small>${new Date(e.d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${e.who === me || !c.shared ? ` · <button class="lnk" data-act="bankDel" data-id="${e.id}">${ui.armed === 'bank:' + e.id ? '¿Quitar?' : 'quitar'}</button>` : ''}</small></li>`).join('')}</ul>` : '<p class="hint">Apunta lo que vais metiendo y aquí veréis cómo crece.</p>'}</section>`;
@@ -2304,7 +2307,7 @@ const coopMates = () => (cloud.user && ui.sharedState === 'ok' ? (ui.ranking || 
 function viewWhoPick(k, g, owned) {
   return `<div class="goal-pick who-pick"><b class="goal-q">¿Con quién la quieres hacer?</b>
     ${owned ? '' : `<button class="goal-opt" data-act="addTemplate" data-k="${k}" data-g="${g || ''}" data-w="solo"><b>🙋 Solo yo</b><small>Tu campaña, a tu ritmo</small></button>`}
-    ${coopMates().map(r => `<button class="goal-opt" data-act="addTemplate" data-k="${k}" data-g="${g || ''}" data-w="${r.user_id}"><b>🤝 Con ${esc(r.name)}</b><small>Mismas misiones y mismo jefe, XP para los dos. Le llega una invitación</small></button>`).join('')}</div>`;
+    ${coopMates().map(r => `<button class="goal-opt" data-act="addTemplate" data-k="${k}" data-g="${g || ''}" data-w="${r.user_id}"><b>${ic('doble')} Con ${esc(r.name)}</b><small>Mismas misiones y mismo jefe, XP para los dos. Le llega una invitación</small></button>`).join('')}</div>`;
 }
 function viewGoalPick(tpl, cur, title, camp) {
   return `<div class="goal-pick">${title ? `<b class="goal-q">${title}</b>` : ''}${TEMPLATE_GOALS[tpl].map(g => `<button class="goal-opt" data-act="${camp ? 'setGoal' : 'addTemplate'}" data-k="${tpl}" data-g="${g.key}" aria-pressed="${g.key === cur}"><b>${g.label}${camp && ui.armed === 'goal:' + g.key ? ' · ¿Cambiar?' : ''}</b><small>${g.sub}</small></button>`).join('')}</div>`;
@@ -2312,7 +2315,7 @@ function viewGoalPick(tpl, cur, title, camp) {
 /** En las campañas con varios objetivos: elegirlo si aún no lo tiene, o cambiarlo en «Editar». */
 function viewGoal(c) {
   if (!TEMPLATE_GOALS[c.tpl] || (c.goal && !ui.editing)) return '';
-  return html`<section class="panel goal-panel"><h3>${c.goal ? 'Objetivo de la campaña' : '¿Qué quieres conseguir con esta campaña?'}</h3>
+  return html`<section class="panel goal-panel"><h3>${ic('diana')} ${c.goal ? 'Objetivo de la campaña' : '¿Qué quieres conseguir con esta campaña?'}</h3>
     ${viewGoalPick(c.tpl, c.goal, '', true)}<p class="hint">Lo que ya llevas hecho se guarda: lo que encaja sigue contando y el resto conserva su XP.</p></section>`;
 }
 function viewNewCampaign() {
@@ -2360,7 +2363,7 @@ function viewReactCard() {
 }
 function viewGiftCard() {
   if (!S.giftNew) return '';
-  return html`<section class="panel nofold react-card"><div class="rc-txt"><b>🛡️ Te regalamos un escudo de racha</b><small>Si un día no haces nada, se gasta solo y tu racha sigue.</small></div><button class="btn ghost sm" data-act="giftSeen">Genial</button></section>`;
+  return html`<section class="panel nofold react-card"><div class="rc-txt"><b>${ic('escudo')} Te regalamos un escudo de racha</b><small>Si un día no haces nada, se gasta solo y tu racha sigue.</small></div><button class="btn ghost sm" data-act="giftSeen">Genial</button></section>`;
 }
 function viewHome() {
   const list = homePanels();
@@ -2602,7 +2605,7 @@ function viewSharedRoutine(f) {
 function viewQuickTrained(done) {
   const dayName = dayWord(ui.logDay || 0);
   return done ? `<button class="btn tq-fast again" data-act="quickTrained"><span class="tq-check">＋</span><span><b>Otro entreno ${dayName}</b><small>¿Has entrenado dos veces? Apúntalo también</small></span></button>`
-    : `<button class="btn tq-fast" data-act="quickTrained"><span class="tq-check">✓</span><span><b>Entrenado ${dayName}</b><small>Pones el rato y listo · la XP va según el tiempo</small></span></button>`;
+    : `<button class="btn tq-fast" data-act="quickTrained"><span class="tq-check">${ic('rayo')}</span><span><b>Entrenado ${dayName}</b><small>Pones el rato y listo · la XP va según el tiempo</small></span></button>`;
 }
 // Lo que llevas marcado ese día: cada entreno con su «cambiar» y «quitar»
 function viewQuickDone(todays, done) {
@@ -2900,7 +2903,7 @@ function viewSession() {
     const best = st.best ? setScore(st.best) : null;
     card = html`<div class="ws-card"><div class="ws-h"><span class="label">Ejercicio ${d.cur + 1} de ${xs.length}</span><h3>${esc(x.name)}</h3>
         <small>${scheme(x)}${st.last ? ' · la última vez: ' + esc(st.last.sets.map(setText).join(', ')) : ''}</small>${when(st.last, `<button class="link-btn" data-act="openStats" data-id="${x.id}">${GLYPH.chart} Ver progreso</button>`)}</div>
-      <div class="ws-tips"><span class="sug ${next.levelUp ? '' : 'keep'}">${esc(next.tip)}</span>${st.best ? `<span class="best">${GLYPH.trophy} Récord: ${esc(setText(st.best))}</span>` : ''}</div>
+      <div class="ws-tips"><span class="sug ${next.levelUp ? '' : 'keep'}">${esc(next.tip)}</span>${st.best ? `<span class="best">${ic('trofeo')} Récord: ${esc(setText(st.best))}</span>` : ''}</div>
       <div class="wsets">${rows.map((row, i) => viewSetRow(x, row, i, best))}</div>
       <div class="edit-row"><button class="btn" data-act="addSet" data-x="${x.id}">+ Serie</button>${when(rows.length > 1, `<button class="btn ghost" data-act="removeSet" data-x="${x.id}">− Serie</button>`)}</div>
       <div class="ws-nav"><button class="btn" data-act="wsGo" data-k="${d.cur - 1}" ${d.cur === 0 ? 'disabled' : ''}>${GLYPH.prev}</button>
@@ -2952,7 +2955,7 @@ function showWorkoutSummary(sum) {
   el.innerHTML = html`<div><span class="pill">${GLYPH.star}Entreno completado</span><h2>${esc(sum.name)}</h2>
     <div class="sum-grid"><div><b class="num">${mmss(sum.secs)}</b><small>duración</small></div><div><b class="num">${sum.sets}</b><small>series</small></div>
       <div><b class="num">${sum.volume ? fmt(sum.volume) : '–'}</b><small>kg movidos</small></div><div><b class="num">+${sum.xp}</b><small>XP</small></div></div>
-    ${sum.records ? `<p class="sum-pr">${GLYPH.trophy} ${sum.records === 1 ? '1 récord nuevo' : sum.records + ' récords nuevos'}</p>` : ''}
+    ${sum.records ? `<p class="sum-pr">${ic('trofeo')} ${sum.records === 1 ? '1 récord nuevo' : sum.records + ' récords nuevos'}</p>` : ''}
     <button class="btn dark wide" data-close>¡Genial!</button></div>`;
   el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) el.remove(); });
   document.body.appendChild(el);
@@ -3089,7 +3092,7 @@ function viewShop() {
   return html`<section class="c-hero shop-hero"><span class="pill">${GLYPH.bag}Tienda</span>
     <h2>Tus recompensas</h2><p>Canjea monedas por planes con tus amigos, escudos para tu racha y cosas para tu personaje.</p>
     <div class="row"><span class="big num coins-big"><img src="${IMG.coin}" alt=""><span data-count="shop">${have}</span></span></div></section>
-    <section class="shield-card ${S.shields ? 'has' : ''}"><div class="shield-ico">🛡️<b class="num">${S.shields}</b></div>
+    <section class="shield-card ${S.shields ? 'has' : ''}"><div class="shield-ico">${ic('escudo', 'big')}<b class="num">${S.shields}</b></div>
       <div class="txt"><b>Escudo de racha</b><small>Si un día no haces nada, se gasta solo y tu racha sigue. Puedes tener ${SHIELD_MAX}.</small>${coinBadge(SHIELD_COST)}</div>
       ${S.shields >= SHIELD_MAX ? '<span class="owned">Al máximo</span>' : have >= SHIELD_COST ? `<button class="btn ${ui.armed === 'buy:shield' ? 'primary' : 'dark'}" data-act="buyShield">${ui.armed === 'buy:shield' ? '¿Comprar?' : 'Comprar'}</button>` : `<span class="need num">Te faltan ${SHIELD_COST - have}</span>`}</section>
     ${viewInviteShop(have)}${viewMyVouchers(false)}
@@ -3116,7 +3119,7 @@ function viewCampaign(c) {
   if (inSession) return viewSession();
   return html`<section class="c-hero" style="background:${colorVar(c)}"><span class="ico">${ICONS[c.icon] || ICONS.star}</span>
     <span class="pill">${GLYPH.star}Nivel ${currentLevelIndex(c) + 1} de ${c.levels.length}</span>
-    <h2>${esc(c.name)}</h2>${when(c.sub, `<p>${esc(c.sub)}</p>`)}${c.shared ? `<span class="pill coop-pill">🤝 ${c.shared.status === 'pending' ? `Esperando a que ${esc(c.shared.withName)} acepte` : c.shared.status === 'declined' ? `${esc(c.shared.withName)} no se ha unido` : `Con ${esc(c.shared.withName)}`}</span>` : ''}
+    <h2>${esc(c.name)}</h2>${when(c.sub, `<p>${esc(c.sub)}</p>`)}${c.shared ? `<span class="pill coop-pill">${ic('doble')}${c.shared.status === 'pending' ? `Esperando a que ${esc(c.shared.withName)} acepte` : c.shared.status === 'declined' ? `${esc(c.shared.withName)} no se ha unido` : `Con ${esc(c.shared.withName)}`}</span>` : ''}
     <div class="row"><span class="big num">${pct(p)}%</span>
       <div class="edit-row">${when(ui.editing && S.campaigns.length > 1, `<button class="btn danger on-color" data-act="deleteCampaign">${ui.armed === c.id ? '¿Borrar campaña?' : 'Borrar'}</button>`)}<button class="btn dark" data-act="toggleEditing">${ui.editing ? 'Listo' : 'Editar'}</button></div></div>
     ${bar(p)}${when(ui.editing, `<div class="swatches camp-col" role="radiogroup" aria-label="Color de la campaña"><span class="label">Color</span>${COLORS.map(k => `<button data-act="campColor" data-k="${k}" aria-pressed="${k === c.color}" aria-label="Color ${k}" style="background:var(--${k})"></button>`).join('')}</div>`)}
