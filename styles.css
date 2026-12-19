@@ -1514,3 +1514,6 @@ body::before{background:radial-gradient(60% 50% at 25% 10%,var(--glow2),transpar
 .qm-other input{width:84px;padding:9px 12px;border-radius:12px;font:inherit;font-weight:700;color:var(--ink);text-align:center}
 .tq-fast.again{background:var(--surface2);color:var(--ink)}.tq-fast.again .tq-check{background:var(--butter);color:var(--on-acc)}.tq-fast.again b{font-size:16px}
 .gb-evo{display:block;color:var(--red);font-weight:700;margin:2px 0}
+/* Cofre pintado (ya no es pixel art) */
+img[src$="cofre.png"],img[src$="cofre-abierto.png"]{image-rendering:auto}
+.chest img{width:54px}
