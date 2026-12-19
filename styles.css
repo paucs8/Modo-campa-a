@@ -1510,3 +1510,5 @@ body::before{background:radial-gradient(60% 50% at 25% 10%,var(--glow2),transpar
 .cboss.evo .cb-art::after{content:"";position:absolute;inset:8% 8% 0;border-radius:50%;background:radial-gradient(circle,rgba(240,128,104,.28),transparent 65%);z-index:-1}
 .cboss .cb-art{position:relative;isolation:isolate}
 .cb-evo{margin-top:10px;width:100%}
+.qm-other{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--muted);margin:6px 0 4px}
+.qm-other input{width:84px;padding:9px 12px;border-radius:12px;font:inherit;font-weight:700;color:var(--ink);text-align:center}
