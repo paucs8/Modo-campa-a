@@ -466,10 +466,13 @@ function autoProgress(m) {
     case 'wgoal': return w.goal != null ? 1 : 0;
     case 'wloss': return w.start == null || cur == null ? 0 : clamp((w.start - cur) / m.kg);
     case 'wreach': return w.start == null || w.goal == null || cur == null || w.start <= w.goal ? 0 : clamp((w.start - cur) / (w.start - w.goal));
-    default: return COUNTERS[m.auto] ? clamp(COUNTERS[m.auto]() / m.target) : 0;
+    default: return COUNTERS[m.auto] ? clamp(autoDone(m) / autoGoal(m)) : 0;
   }
 }
 const clamp = v => Math.max(0, Math.min(1, v));
+// En una fase evolucionada los contadores empiezan desde donde estabas (m.from), no desde cero
+const autoDone = m => Math.max(0, COUNTERS[m.auto]() - (m.from || 0));
+const autoGoal = m => Math.max(1, m.target - (m.from || 0));
 const progress = m => (m.type === 'count' ? clamp(m.count / m.target) : m.type === 'auto' ? autoProgress(m) : m.done ? 1 : 0);
 const isDone = m => progress(m) >= 1;
 // Misiones que se repiten (tests, clases…): cada vez da su XP, no solo al terminar
@@ -493,7 +496,9 @@ function countLog(m, delta, date = logDate()) {
 const avg = list => (list.length ? list.reduce((a, m) => a + progress(m), 0) / list.length : 0);
 const levelProgress = l => avg(l.missions);
 const campaignProgress = c => avg(c.levels.flatMap(l => l.missions));
-const allMissions = () => S.campaigns.flatMap(c => c.levels.flatMap(l => l.missions));
+// Niveles de fases anteriores (tras evolucionar al jefe): ya no se ven en el camino pero su XP sigue contando
+const levelsAll = c => [...(c.past || []).flatMap(p => p.levels), ...c.levels];
+const allMissions = () => S.campaigns.flatMap(c => levelsAll(c).flatMap(l => l.missions));
 function currentLevelIndex(c) {
   const i = c.levels.findIndex(l => !(l.missions.length && levelProgress(l) >= 1));
   return i < 0 ? c.levels.length - 1 : i;
@@ -682,7 +687,8 @@ function boss(c) {
   const last = c.levels[c.levels.length - 1], all = c.levels.flatMap(l => l.missions), before = c.levels.slice(0, -1).flatMap(l => l.missions);
   if (!before.length) return null;
   const max = Math.max(1, Math.round(all.reduce((a, m) => a + missionMaxXP(m), 0)));
-  const train = c.tracker === 'body' ? 2 * (S.sessions.reduce((a, se) => a + sessionXP(se), 0) + S.train.filter(d => !S.sessions.some(se => se.d === d)).length * 10) : 0;   // el entreno pega doble
+  const since = (c.past || []).length ? c.past[c.past.length - 1].at : '';
+  const train = c.tracker === 'body' ? 2 * (S.sessions.filter(se => se.d >= since).reduce((a, se) => a + sessionXP(se), 0) + S.train.filter(d => d >= since && !S.sessions.some(se => se.d === d)).length * 10) : 0;   // el entreno pega doble
   const dmg = all.reduce((a, m) => a + progress(m) * missionMaxXP(m), 0) + train;
   const defeated = last.missions.length > 0 && levelProgress(last) >= 1;
   const pts = defeated ? 0 : Math.max(0, Math.round(max - dmg));
@@ -714,7 +720,7 @@ function xpParts(date, until) {
   const out = {}, add = (k, v) => { if (v) out[k] = (out[k] || 0) + v; };
   S.campaigns.forEach(c => {
     const name = c.name || 'Campaña';
-    c.levels.forEach(l => l.missions.forEach(m => {
+    levelsAll(c).forEach(l => l.missions.forEach(m => {
       if (m.type === 'count') { Object.entries(m.log || {}).forEach(([d, n]) => { if (inRange(d)) add(name, n * unitAt(m, d)); }); return; }
       if (m.type !== 'auto' && isDone(m) && m.doneAt && m.doneAt >= from && m.doneAt < to) add(name, m.xp);
     }));
@@ -2676,7 +2682,7 @@ function viewMission(c, l, m) {
     detail = bar(p, 'mbar');
   } else if (m.type === 'auto') {
     control = '<span class="auto">auto</span>';
-    if (COUNTERS[m.auto]) { title += `: ${m.target}`; detail = `<small class="num">${Math.min(COUNTERS[m.auto](), m.target)}/${m.target}</small>` + bar(p, 'mbar'); }
+    if (COUNTERS[m.auto]) { title += `: ${autoGoal(m)}`; detail = `<small class="num">${Math.min(autoDone(m), autoGoal(m))}/${autoGoal(m)}</small>` + bar(p, 'mbar'); }
     else if (m.auto === 'wloss' || m.auto === 'wreach') detail = `<small class="num">${pct(p)}%</small>` + bar(p, 'mbar');
   }
   const box = !m.type || m.type === 'check'
@@ -2735,10 +2741,24 @@ const BOSS_ART = {
   idioma: ['idioma', 'El Charlatán'], skate: ['skate', 'El Trasgo'], fumar: ['humo', 'El Diablo de Humo'], cocina: ['cocina', 'El Fueguito'],
 };
 const BOSS_WORDS = [[/coche|carnet|conduc/, 'carnet'], [/gym|fisic|muscul|peso|entren/, 'fisico'], [/ahorr|dinero|gasto/, 'ahorro'], [/examen|estudi|leer|libro|lectura|oposic/, 'leer'], [/movil|pantalla|redes/, 'movil'], [/baile|bail|danza/, 'baile'], [/correr|running|carrera|km/, 'correr'], [/idioma|ingles|frances|aleman|italiano|japones/, 'idioma'], [/skate|patin/, 'skate'], [/fumar|humo|tabaco|vape/, 'fumar'], [/cocin|receta|comer/, 'cocina']];
+// Evolución del jefe: al tumbarlo, vuelve más fuerte con los objetivos repetibles más difíciles (el doble).
+// Las misiones de una sola vez (foto, apuntar peso…) no se repiten.
+function evolveLevels(c) {
+  const x15 = v => Math.max(5, Math.round(v * 1.5 / 5) * 5);
+  const out = c.levels.map(l => level(l.name, l.missions.flatMap(m => {
+    if (m.type === 'count') { const unit = unitAt(m, today()), target = Math.max(2, Math.round(m.target * 2)); return [count(m.name, unit * target, target)].map(n => Object.assign(n, { unit })); }
+    if (m.type === 'auto' && COUNTERS[m.auto]) { const now = COUNTERS[m.auto](), goal = Math.round(autoGoal(m) * 1.5); return [auto(m.name, x15(m.xp), m.auto, { from: now, target: now + goal })]; }
+    if (m.type === 'auto' && m.auto === 'wloss') return [auto(m.name.replace(/[\d,.]+ ?kg/, `${String(m.kg * 1.6).replace('.', ',')} kg`), x15(m.xp), 'wloss', { kg: Math.round(m.kg * 1.6 * 2) / 2 })];
+    return [];
+  }))).filter(l => l.missions.length);
+  if (out.length < 2) return null;
+  out[out.length - 1].name = c.levels[c.levels.length - 1].name;
+  return out;
+}
 function bossArt(c) {
   const key = c.tracker === 'body' ? 'fisico' : BOSS_ART[c.id] ? c.id : BOSS_ART[c.tpl] ? c.tpl : (BOSS_WORDS.find(([re]) => re.test(normTxt(c.name))) || [])[1];
-  const a = BOSS_ART[key] || ['golem', 'El Gólem'];
-  return { img: `assets/bosses/${a[0]}.png`, name: a[1] };
+  const a = BOSS_ART[key] || ['golem', 'El Gólem'], stage = (c.past || []).length + 1;
+  return { img: `assets/bosses/${a[0]}.png`, name: a[1] + (stage > 1 ? ' ' + ['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][Math.min(stage, 10)] : ''), stage };
 }
 function viewBoss(c) {
   const b = boss(c);
@@ -2746,12 +2766,14 @@ function viewBoss(c) {
   const art = bossArt(c), hp = Math.round(b.hp * 100), weak = !b.defeated && b.pts === 0;
   const msg = b.defeated ? 'Derrotado. Campaña superada.'
     : weak ? 'Está sin vida: remátalo completando el último nivel.'
+    : art.stage > 1 ? `Ha evolucionado: fase ${art.stage}. ` + (c.tracker === 'body' ? 'Cada entreno le pega el doble de su XP.' : 'Cada misión le quita lo que vale.')
     : c.tracker === 'body' ? 'Cada entreno le pega el doble de su XP, y cada misión lo que vale.' : 'Cada misión le quita lo que vale: las grandes pegan más.';
-  return html`<section class="cboss ${b.defeated ? 'dead' : ''} ${weak ? 'weak' : ''} ${ui.bossHit === c.id ? 'hit' : ''}">
+  return html`<section class="cboss ${b.defeated ? 'dead' : ''} ${art.stage > 1 ? 'evo' : ''} ${weak ? 'weak' : ''} ${ui.bossHit === c.id ? 'hit' : ''}">
     <div class="cb-art"><img src="${art.img}" alt="" onerror="this.onerror=null;this.src='${IMG.boss}'">${b.defeated ? '<span class="cb-ko">KO</span>' : ''}</div>
-    <div class="cb-txt"><span class="label">${/jefe/i.test(b.level.name) ? 'Jefe final' : 'Jefe final · ' + esc(b.level.name)}</span><b class="cb-name">${art.name}</b>
+    <div class="cb-txt"><span class="label">${/jefe/i.test(b.level.name) ? 'Jefe final' : 'Jefe final · ' + esc(b.level.name)}${art.stage > 1 ? ` · fase ${art.stage}` : ''}</span><b class="cb-name">${art.name}</b>
       <div class="cb-hp" role="meter" aria-valuenow="${b.pts}" aria-valuemin="0" aria-valuemax="${b.max}" aria-label="Vida del jefe"><i style="width:${hp}%"></i><b class="num">${b.defeated ? 'KO' : `${b.pts}/${b.max}`}</b></div>
-      <small>${msg}</small>${when(!b.defeated && b.target, `<small class="cb-goal">Para tumbarlo: <b>${esc(b.target)}</b></small>`)}</div></section>`;
+      <small>${msg}</small>${when(!b.defeated && b.target, `<small class="cb-goal">Para tumbarlo: <b>${esc(b.target)}</b></small>`)}
+      ${when(b.defeated && evolveLevels(c), `<button class="btn ${ui.armed === 'evo:' + c.id ? 'primary' : 'dark'} cb-evo" data-act="campEvolve">${ui.armed === 'evo:' + c.id ? '¿Seguro? Empieza la fase ' + (art.stage + 1) : '🔥 Hacerlo evolucionar'}</button><small class="hint">Vuelve más fuerte con objetivos más difíciles. Tu XP y lo que ya hiciste se quedan.</small>`)}</div></section>`;
 }
 function viewShop() {
   const have = coins(), recent = S.purchases.slice(-6).reverse();
@@ -3239,6 +3261,17 @@ const actions = {
     [list[i], list[j]] = [list[j], list[i]]; c.panels = list;
   }, { reward: false }),
   panelReset: () => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) delete c.panels; }, { reward: false }),
+  campEvolve: () => {
+    const c = S.campaigns.find(x => x.id === ui.view), id = 'evo:' + (c && c.id);
+    if (!c) return;
+    if (ui.armed !== id) { ui.armed = id; render(); return; }
+    ui.armed = null;
+    const next = evolveLevels(c); if (!next) return;
+    update(() => { c.past = c.past || []; c.past.push({ stage: c.past.length + 1, at: today(), levels: c.levels }); c.levels = next; }, { reward: false });
+    ui.bossHit = c.id; ui.mapSel = Object.assign(ui.mapSel || {}, { [c.id]: 0 }); render(); scrollTop0();
+    setTimeout(() => { ui.bossHit = null; render(); toast(`🔥 ${bossArt(c).name} ha evolucionado`); }, 700);
+    postFeed('level', `ha tumbado a su jefe y ahora va a por ${bossArt(c).name}`, 'evo:' + c.id + ':' + c.past.length);
+  },
   campPause: () => update(s => { const c = s.campaigns.find(x => x.id === ui.view); if (c) c.paused = !c.paused; }, { reward: false }),
   planEdit: () => { ui.planEdit = !ui.planEdit; render(); },
   planSet: el => update(s => { s.plan = s.plan || {}; const k = el.dataset.k; if (k) s.plan[el.dataset.d] = k; else delete s.plan[el.dataset.d]; }, { reward: false }),
@@ -3800,7 +3833,7 @@ document.addEventListener('click', ev => {
   if (!el) return;
   const name = el.dataset.act;
   // Los botones de dos toques (borrar, comprar, canjear) guardan su confirmación
-  if (!/delete/i.test(name) && !name.startsWith('buy') && name !== 'discardSession') ui.armed = null;
+  if (!/delete/i.test(name) && !name.startsWith('buy') && name !== 'discardSession' && name !== 'campEvolve') ui.armed = null;
   if (actions[name]) actions[name](el, ev);
 });
 document.addEventListener('keydown', ev => {
