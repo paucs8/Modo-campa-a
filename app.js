@@ -482,6 +482,8 @@ const defaultState = () => ({ v: 5, name: '', onboarded: false, color: '#C7B5FF'
 
 /** Pone al día datos guardados por versiones anteriores. */
 function migrate(s) {
+  // Estilo nuevo: una vez, todo el mundo pasa al tono Aventura (luego cada uno puede volver al suyo en el perfil)
+  if (!s.toneAventura) { s.tone = 'aventura'; s.toneAventura = true; }
   // Cosas que cuestan y no se pueden hacer cada día valen más desde el reajuste (solo lo que se haga a partir de ahí)
   (s.campaigns || []).forEach(c => c.levels.forEach(l => l.missions.forEach(m => {
     if (m.type !== 'count' || m.unitNew) return;
