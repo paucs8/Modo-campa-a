@@ -7,7 +7,8 @@ const SUPABASE_URL = "https://kbifpoklblhygigtzbpd.supabase.co";
 const SUPABASE_KEY = "sb_publishable_2RW_a6X-IlB2naB7oV8Png_tslgo8ZS";            // clave publicable (no es secreta)
 const BASE_FILE = { filename: "maniqui_00002_.png", subfolder: "modocampana" };   // cuerpo base
 const STYLE = "3D render of one stylized streetwear doll character, collectible designer fashion figure, full body, front view, standing straight with arms relaxed down along the body, feet slightly apart, oversized big head, big almond eyes with long lashes, small pouty lips, rosy cheeks, slim small body, very detailed realistic fabric textures with stitching and folds, oversized baggy layered streetwear outfit, soft studio lighting, soft shadow on the floor, plain white background, centered, ultra detailed octane render, no logos, no text, no brand names";
-const DENOISE = { nuevo: 0.82, cambio: 0.74, retoque: 0.68 }, EVERY = 60_000;
+// accesorio: lo comprado en la tienda, tocando lo mínimo
+const DENOISE = { nuevo: 0.82, cambio: 0.74, retoque: 0.68, accesorio: 0.6 }, EVERY = 60_000;
 const CROP = { x: 116, y: 16, w: 600, h: 1200 }, OUT = { w: 360, h: 720 };
 
 let sb = null, busy = false, baseReady = false, box = null;
@@ -236,7 +237,7 @@ async function tick() {
     const { data: claimed } = await c.from("avatar_requests").update({ status: "generando", updated_at: new Date().toISOString() }).eq("id", req.id).eq("status", "pendiente").select("id");
     if (!claimed || !claimed.length) return;
     try {
-      const spec = req.spec || {}, kind = spec.base ? (spec.kind === "retoque" ? "retoque" : "cambio") : "nuevo";
+      const spec = req.spec || {}, kind = spec.base ? (["retoque", "accesorio"].includes(spec.kind) ? spec.kind : "cambio") : "nuevo";
       log(`${kind === "retoque" ? "Retocando" : "Generando"} el personaje de ${req.name || "alguien"}…`);
       const image = kind === "nuevo" ? "mc_maniqui.png" : await prepareBase(spec.base, req.id);
       const text = STYLE + ", " + req.prompt + (spec.note ? `. Cambio pedido por la persona: ${spec.note}` : "");

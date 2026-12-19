@@ -674,8 +674,7 @@ const pickOptions = l => { const own = ownedItems(); return seededShuffle(ALL_IT
 // Cada mano lleva una sola cosa (y a los pies, una mascota o cosa): si hay dos, se queda la última conseguida
 const wearing = () => {
   const own = ownedItems(), used = {};
-  return ALL_ITEMS.filter(i => i.wearable && own.has(i.key) && !S.unequipped.includes(i.key)).reverse()
-    .filter(i => { if (!i.slot) return true; if (used[i.slot]) return false; used[i.slot] = true; return true; }).reverse().map(i => i.key);
+  return ALL_ITEMS.filter(i => i.wearable && own.has(i.key) && !S.unequipped.includes(i.key)).map(i => i.key).slice(0, SHOW_MAX);
 };
 
 // Jefe final: el último nivel de cada campaña; los niveles anteriores le quitan vida
@@ -1392,16 +1391,15 @@ const avatarLatest = id => (CONFIG && CONFIG.supabaseUrl && id ? `${CONFIG.supab
 const illOf = r => (r.look && r.look.avatar) || (r.me ? S.avatarUrl : null) || avatarLatest(r.user_id);
 /** Imagen ilustrada con vuelta al pixel art si no existe todavía. */
 const illImg = (src, fallback, cls = '', items) => { const it = overlayItems(items); return `<img ${cls ? `class="${cls}"` : ''} src="${esc(src)}" ${it.length ? `data-items="${it.join(',')}" data-src="${esc(src)}"` : ''} alt="" onerror="this.onerror=null;this.removeAttribute('data-items');this.src='${fallback}';this.classList.add('pix');var p=this.parentNode;if(p&&p.classList)p.classList.remove('ill')">`; };
-// Objetos encima del personaje ilustrado: la IA no los dibuja fiables, así que se pegan aquí.
-// Posiciones sobre el avatar de 360x720: manos a la altura de y 475, pies hasta y 700.
-const HANDS = { R: [86, 476], L: [274, 476] };
+// Objetos junto al personaje: ya no se pegan en las manos (cada avatar tiene una postura y quedaban flotando).
+// Van de pie sobre unas peanas a los lados, como trofeos. Como mucho 3; cada uno elige cuáles enseñar.
+const SHOW_MAX = 3;
+const PEDESTALS = [[50, 700, 1.15], [310, 700, 1.15], [180, 706, 0.85]];   // x, y del suelo y escala (el del centro, delante y más pequeño)
 const ITEM_FIT = {
-  botella: { h: 92, ay: 0.55 }, movil: { h: 66, ay: 0.5 }, mancuerna: { w: 84, ay: 0.5 }, handycam: { w: 84, ay: 0.55 },
-  raqueta: { h: 160, ay: 0.86 }, pesarusa: { h: 82, ay: 0.18 }, cafe: { h: 72, ay: 0.55 }, libro: { h: 78, ay: 0.5 },
-  microfono: { h: 96, ay: 0.62 }, helado: { h: 84, ay: 0.78 }, skate: { w: 200, ay: 0.5, rot: -84, at: 'R' },
-  perro: { h: 112, feet: true }, gatito: { h: 104, feet: true }, balon: { h: 70, feet: true }, chestOpen: { w: 104, feet: true },
+  botella: {}, movil: {}, mancuerna: {}, handycam: {}, raqueta: { h: 96 }, pesarusa: {}, cafe: {}, libro: {}, microfono: {}, helado: {},
+  skate: { w: 80, rot: -12 }, perro: { h: 86 }, gatito: { h: 80 }, balon: { h: 56 }, chestOpen: { w: 76 }, auriculares: {}, llavero: { h: 60 }, toalla: {},
 };
-const overlayItems = items => (items || []).filter(k => ITEM_FIT[k]);
+const overlayItems = items => (items || []).filter(k => ITEM_FIT[k]).slice(0, SHOW_MAX);
 const dressCache = new Map();
 function dressAvatar(src, items) {
   const key = src + '|' + items.join(',');
@@ -1409,22 +1407,21 @@ function dressAvatar(src, items) {
     const load = u => new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = rej; im.src = u; });
     Promise.all([load(src), ...items.map(k => load(`assets/items3d/${k}.png`))]).then(([base, ...ims]) => {
       const k = base.naturalWidth / 360, cv = document.createElement('canvas'); cv.width = base.naturalWidth; cv.height = base.naturalHeight;
-      const ctx = cv.getContext('2d'), front = [];
+      const ctx = cv.getContext('2d');
       ctx.drawImage(base, 0, 0);
       items.forEach((key, i) => {
-        const f = ITEM_FIT[key], im = ims[i], r = im.naturalWidth / im.naturalHeight;
-        const w = (f.w || f.h * r) * k, h = (f.h || f.w / r) * k;
-        const it = ALL_ITEMS.find(x => x.key === key) || {};
-        ctx.save();
-        if (f.feet) {   // mascotas y cosas del suelo: al lado del pie, delante del personaje
-          ctx.shadowColor = 'rgba(40,25,15,.25)'; ctx.shadowBlur = 8 * k; ctx.shadowOffsetY = 3 * k;
-          ctx.drawImage(im, 300 * k - w / 2, 712 * k - h, w, h);
-        } else {
-          const [hx, hy] = HANDS[f.at || it.slot] || HANDS.R;
-          ctx.translate(hx * k, hy * k); if (f.rot) ctx.rotate(f.rot * Math.PI / 180);
-          ctx.shadowColor = 'rgba(40,25,15,.22)'; ctx.shadowBlur = 5 * k; ctx.shadowOffsetY = 2 * k;
-          ctx.drawImage(im, -w / 2, -h * (f.ay ?? 0.5), w, h);
-        }
+        const [px, py, sc] = PEDESTALS[i] || PEDESTALS[0], f = ITEM_FIT[key] || {}, im = ims[i], r = im.naturalWidth / im.naturalHeight;
+        // peana: un disco de madera clara con su sombra
+        ctx.save(); ctx.translate(px * k, py * k); ctx.scale(sc, sc);
+        ctx.fillStyle = 'rgba(30,20,10,.28)'; ctx.beginPath(); ctx.ellipse(0, 4 * k, 38 * k, 10 * k, 0, 0, Math.PI * 2); ctx.fill();
+        const g = ctx.createLinearGradient(0, -10 * k, 0, 6 * k); g.addColorStop(0, '#E8C994'); g.addColorStop(1, '#9A6E43');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 34 * k, 9 * k, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#F6E2B8'; ctx.beginPath(); ctx.ellipse(0, -3 * k, 30 * k, 6.5 * k, 0, 0, Math.PI * 2); ctx.fill();
+        // el objeto de pie encima, que quepa en unos 70 px
+        let h = (f.h || 74) * k, w = h * r; const maxW = (f.w || 70) * k; if (w > maxW) { w = maxW; h = w / r; }
+        ctx.translate(0, -5 * k); if (f.rot) ctx.rotate(f.rot * Math.PI / 180);
+        ctx.shadowColor = 'rgba(40,25,15,.25)'; ctx.shadowBlur = 5 * k; ctx.shadowOffsetY = 2 * k;
+        ctx.drawImage(im, -w / 2, -h, w, h);
         ctx.restore();
       });
       ok(cv.toDataURL('image/png'));
@@ -1514,12 +1511,12 @@ const chip = (field, value, label, current) => {
 };
 /* ---------- Personaje ilustrado: se pide desde aquí y lo genera el ordenador de Pau ---------- */
 const AVATAR_COST = 40, AVATAR_FREE = 5;
-const avatarUsed = () => S.purchases.filter(p => p.avatar).length;
+const avatarUsed = () => S.purchases.filter(p => p.avatar && !p.wardrobeFix).length;   // ponerse lo comprado en la tienda no gasta cambios gratis
 const avatarFreeLeft = () => Math.max(0, AVATAR_FREE - avatarUsed());
 const avatarCost = () => (avatarFreeLeft() > 0 ? 0 : AVATAR_COST);   // los 5 primeros cambios son gratis
 /** Lo que define al personaje: si cambia respecto a lo último enviado, hay cambios por enviar. */
 // Los objetos que se pegan encima no cuentan: cambiarlos no pide personaje nuevo
-const avatarSpecKey = () => JSON.stringify({ look: Object.assign({}, Character.upgrade(S.look)), items: wearing().filter(k => P_ITEM[k]).sort() });
+const avatarSpecKey = () => JSON.stringify({ look: Object.assign({}, Character.upgrade(S.look)) });
 const specNorm = k => { try { const o = JSON.parse(k); o.items = (o.items || []).filter(i => P_ITEM[i]).sort(); return JSON.stringify(o); } catch { return k; } };
 const avatarPending = () => !S.avatarUrl || specNorm(S.avatarSent) !== avatarSpecKey();
 const COLOR_NAMES = [['black', 20, 20, 22], ['charcoal grey', 60, 58, 62], ['grey', 140, 138, 140], ['light grey', 205, 203, 200], ['white', 245, 243, 238], ['cream', 236, 226, 205], ['beige', 201, 188, 164],
@@ -1587,13 +1584,13 @@ function viewAvatarPanel() {
     ${ui.isAdmin ? `<div class="edit-row"><button class="btn ghost" data-act="avatarsForAll">Generar los personajes de todos</button></div>` : ''}</div>`;
 }
 /** Manda el pedido a la cola. kind: nuevo | cambio | retoque (note = lo que hay que retocar). */
-async function requestAvatar(kind, note = '') {
-  const cost = avatarCost(), items = wearing();
+async function requestAvatar(kind, note = '', opts = {}) {
+  const cost = opts.free ? 0 : avatarCost(), items = [];
   const spec = Object.assign({}, Character.upgrade(S.look), { items, kind, note, base: kind === 'nuevo' ? null : S.avatarUrl });
   const { data, error } = await cloud.client.from('avatar_requests').insert({ user_id: cloud.user.id, name: S.name, spec, prompt: lookToPrompt(S.look, items), cost }).select('id,status').maybeSingle();
   if (error) { toast(missingTable(error) ? 'Falta activar los personajes en Supabase' : 'No se pudo enviar'); return false; }
   update(s => {
-    s.purchases.push({ id: uid(), name: kind === 'retoque' ? 'Retoque de personaje' : 'Personaje ilustrado', cost, d: today(), avatar: data && data.id });
+    s.purchases.push({ id: uid(), name: opts.free ? 'Personaje con lo nuevo de la tienda' : kind === 'retoque' ? 'Retoque de personaje' : 'Personaje ilustrado', cost, d: today(), avatar: data && data.id, wardrobeFix: !!opts.free });
     s.avatarReq = { id: data && data.id, status: 'pendiente' }; s.avatarSent = avatarSpecKey();
   }, { reward: false });
   toast('⏳ Enviado. Te avisamos cuando esté listo');
@@ -2028,12 +2025,12 @@ function viewInventory() {
   const own = ownedItems(), worn = wearing(), pend = pendingPicks();
   const choose = pend.length ? html`<div class="pick-item"><b>🎁 Nivel ${pend[0]}: elige un objeto</b><small>Te quedas con uno. Los otros podrán salirte al subir de nivel.</small>
     <div class="pick-opts">${pickOptions(pend[0]).map(i => `<button class="item got" data-act="pickItem" data-l="${pend[0]}" data-k="${i.key}"><img src="${itemImg(i.key)}" alt=""><small>${i.name}</small></button>`).join('')}</div>${pend.length > 1 ? `<small>Te quedan ${pend.length} por elegir.</small>` : ''}</div>` : '';
-  return html`<section class="inv"><h3>Inventario <span>${own.size}/${ALL_ITEMS.length} objetos</span></h3>${choose}<div class="items">${ALL_ITEMS.map(i => {
+  return html`<section class="inv"><h3>Inventario <span>${own.size}/${ALL_ITEMS.length} objetos · ${worn.length}/${SHOW_MAX} a la vista</span></h3>${choose}<div class="items">${ALL_ITEMS.map(i => {
     const ok = own.has(i.key), on = worn.includes(i.key);
-    const inner = `<img src="${itemImg(i.key)}" alt="">${when(on, '<em>Puesto</em>')}<small>${ok ? i.name : '?'}</small>`;
-    return ok ? `<button class="item got ${on ? 'on' : ''}" data-act="toggleWear" data-k="${i.key}" aria-pressed="${on}" aria-label="${on ? 'Quitar' : 'Poner'} ${i.name}">${inner}</button>`
+    const inner = `<img src="${itemImg(i.key)}" alt="">${when(on, '<em>A la vista</em>')}<small>${ok ? i.name : '?'}</small>`;
+    return ok ? `<button class="item got ${on ? 'on' : ''}" data-act="toggleWear" data-k="${i.key}" aria-pressed="${on}" aria-label="${on ? 'Ocultar' : 'Enseñar'} ${i.name}">${inner}</button>`
       : `<div class="item locked" title="Puede salirte al subir de nivel">${inner}</div>`;
-  })}</div><p class="hint inv-hint">Cada nivel nuevo eliges un objeto. Toca los tuyos para ponértelos o quitártelos: una cosa en cada mano y una a tus pies.</p></section>`;
+  })}</div><p class="hint inv-hint">Cada nivel nuevo eliges un objeto. Toca los tuyos para enseñarlos junto a tu personaje u ocultarlos (hasta ${SHOW_MAX} a la vez).</p></section>`;
 }
 function viewNewCampaign() {
   const have = new Set(S.campaigns.map(c => c.tpl || c.id));
@@ -3117,8 +3114,11 @@ const actions = {
     if (!def || !def.cost || coins() < def.cost || S.wardrobe.includes(key)) return;
     if (ui.armed !== 'ward:' + key) { ui.armed = 'ward:' + key; render(); return; }
     ui.armed = null;
-    update(s => { s.wardrobe.push(key); s.purchases.push({ id: uid(), name: def.name, cost: def.cost, d: today(), wardrobe: key }); }, { reward: false });
-    toast(`¡${def.name} es tuyo! Póntelo en tu perfil`);
+    // Se lo pone y, si tiene personaje dibujado, se vuelve a dibujar con ello partiendo del suyo (misma cara y cuerpo), gratis
+    const [field, val] = key.split(':');
+    update(s => { s.wardrobe.push(key); s.purchases.push({ id: uid(), name: def.name, cost: def.cost, d: today(), wardrobe: key }); s.look = Object.assign({}, s.look, { [field]: val }); }, { reward: false });
+    if (S.avatarUrl && cloud.user) requestAvatar('accesorio', `añadir solo: ${def.name}, sin cambiar nada más`, { free: true }).then(ok => ok && toast(`¡${def.name} es tuyo! Lo estamos dibujando en tu personaje`));
+    else toast(`¡${def.name} es tuyo! Ya lo llevas puesto`);
   },
   nudge: async el => {
     const to = el.dataset.id;
@@ -3180,19 +3180,15 @@ const actions = {
   },
   pickItem: el => {
     const l = +el.dataset.l, k = el.dataset.k, it = ALL_ITEMS.find(i => i.key === k);
-    update(s => { s.itemPicks[l] = k; s.unequipped = s.unequipped.filter(x => x !== k); if (it.slot) ALL_ITEMS.filter(i => i.slot === it.slot && i.key !== k && !s.unequipped.includes(i.key)).forEach(i => s.unequipped.push(i.key)); }, { reward: false });
-    toast(`🎁 ¡${it.name} para ti! Tu personaje ya lo lleva`);
+    const room = wearing().length < SHOW_MAX;
+    update(s => { s.itemPicks[l] = k; if (room) s.unequipped = s.unequipped.filter(x => x !== k); else if (!s.unequipped.includes(k)) s.unequipped.push(k); }, { reward: false });
+    toast(room ? `🎁 ¡${it.name} para ti! Ya sale junto a tu personaje` : `🎁 ¡${it.name} para ti! Elige en tu perfil cuáles enseñar`);
   },
-  toggleWear: el => update(s => {
-    const it = ALL_ITEMS.find(i => i.key === el.dataset.k);
-    if (it && it.slot && !wearing().includes(it.key)) {   // al ponerte algo en una mano, se quita lo que llevaras en esa mano
-      s.unequipped = s.unequipped.filter(x => x !== it.key);
-      ALL_ITEMS.filter(i => i.slot === it.slot && i.key !== it.key && !s.unequipped.includes(i.key)).forEach(i => s.unequipped.push(i.key));
-      return;
-    }
-    const k = el.dataset.k;
-    s.unequipped = s.unequipped.includes(k) ? s.unequipped.filter(x => x !== k) : [...s.unequipped, k];
-  }, { reward: false }),
+  toggleWear: el => {
+    const k = el.dataset.k, on = wearing().includes(k);
+    if (!on && wearing().length >= SHOW_MAX) { toast(`Como mucho ${SHOW_MAX} a la vez: quita otro primero`); return; }
+    update(s => { s.unequipped = on ? [...new Set([...s.unequipped, k])] : s.unequipped.filter(x => x !== k); }, { reward: false });
+  },
   buyReward: el => {
     const r = S.rewards.find(x => x.id === el.dataset.id);
     if (!r || coins() < r.cost) return;
