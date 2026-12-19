@@ -2293,11 +2293,11 @@ function viewInventory() {
 /** Hucha: cuánto lleváis y quién ha puesto qué. En una campaña doble la veis los dos. */
 function viewBank(c) {
   const b = c.bank, total = bankTotal(c), list = b.entries.filter(e => !e.del).slice(-6).reverse(), me = cloud.user && cloud.user.id;
-  if (!b.goal || ui.bankGoal === c.id) return html`<section class="panel bank"><h3>${ic('hucha')} Hucha</h3>
+  if (!b.goal || ui.bankGoal === c.id) return html`<section class="panel bank"><h3><span>${ic('hucha')} Hucha</span></h3>
     <p class="hint">${c.tpl === 'casa' ? '¿Cuánto necesitáis juntar? Entrada y gastos de compra (notaría, impuestos…).' : '¿Cuánto quieres juntar?'}</p>
     <div class="inrow"><input id="bank-goal" type="number" inputmode="numeric" min="1" placeholder="Ej: 40000" value="${b.goal || ''}" aria-label="Objetivo en euros"><button class="btn primary" data-act="bankGoal">Guardar</button></div></section>`;
   const p = clamp(total / b.goal);
-  return html`<section class="panel bank"><h3>${ic('hucha')} Hucha <button class="btn ghost sm" data-act="bankEditGoal">Cambiar objetivo</button></h3>
+  return html`<section class="panel bank"><h3><span>${ic('hucha')} Hucha</span> <button class="btn ghost sm" data-act="bankEditGoal">Cambiar objetivo</button></h3>
     <div class="bank-big"><b class="num">${euros(total)}</b><small>de ${euros(b.goal)} · ${pct(p)}%</small></div>${bar(p)}
     <div class="inrow"><input id="bank-amt" type="number" inputmode="decimal" placeholder="Cantidad en €" aria-label="Cantidad"><button class="btn primary" data-act="bankAdd">＋ Añadir</button><button class="btn ghost" data-act="bankAdd" data-neg="1">Sacar</button></div>
     ${list.length ? `<ul class="bank-list">${list.map(e => `<li><span>${e.amt < 0 ? '↘' : '↗'} <b class="num">${euros(Math.abs(e.amt))}</b> · ${esc(e.who === me || !c.shared ? 'Tú' : e.name || '')}</span><small>${new Date(e.d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${e.who === me || !c.shared ? ` · <button class="lnk" data-act="bankDel" data-id="${e.id}">${ui.armed === 'bank:' + e.id ? '¿Quitar?' : 'quitar'}</button>` : ''}</small></li>`).join('')}</ul>` : '<p class="hint">Apunta lo que vais metiendo y aquí veréis cómo crece.</p>'}</section>`;

@@ -1564,3 +1564,33 @@ img[src$="cofre.png"],img[src$="cofre-abierto.png"]{image-rendering:auto}
 .tq-check .hic{width:22px;height:22px;vertical-align:middle}
 .fi-ico .hic{width:18px;height:18px;vertical-align:middle}
 .coop-hero .hic.huge{width:72px;height:72px}
+
+/* ===== Estilo "juego de mesa" (referencia Mood Diary): botones con borde y relieve, barra con botones redondos ===== */
+:root:root{--edge:color-mix(in srgb,var(--bg) 55%,#000);--bump:0 3px 0 var(--edge)}
+/* Botones: borde oscuro, una línea clara por dentro y un escalón abajo, como fichas */
+.btn{border:2px solid var(--edge);box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 10%,transparent),var(--bump);transition:transform .1s,box-shadow .1s}
+.btn.primary{background:var(--butter);color:var(--on-acc);box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 45%,transparent),var(--bump)}
+.btn.ghost{border-color:transparent;box-shadow:none;background:none}
+.btn.danger{box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 15%,transparent),var(--bump)}
+.btn:active:not(.ghost){transform:translateY(3px);box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 25%,transparent),0 0 0 var(--edge)}
+.chip-btn{border:2px solid var(--edge);background:var(--surface2);box-shadow:0 2px 0 var(--edge)}
+.chip-btn[aria-pressed="true"]{background:var(--butter);color:var(--on-acc);box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 40%,transparent),0 2px 0 var(--edge)}
+.goal-opt{border:2px solid var(--edge);box-shadow:0 3px 0 var(--edge)}
+.goal-opt:active{transform:translateY(2px);box-shadow:0 1px 0 var(--edge)}
+.goal-opt[aria-pressed="true"]{border-color:var(--edge);background:color-mix(in srgb,var(--butter) 22%,var(--surface2))}
+.tq-fast{border:2px solid var(--edge)!important;box-shadow:var(--bump)!important}
+/* Barra de abajo: banda oscura con botones redondos; el de la pantalla actual sube y se ilumina */
+.nav{border-radius:30px;padding:8px 10px;gap:6px;background:var(--nav);border:2px solid var(--edge);box-shadow:0 4px 0 var(--edge),0 16px 30px rgba(0,0,0,.4)}
+.nav button{flex:0 0 46px;width:46px;height:46px;max-width:46px;border-radius:50%;background:var(--surface2);color:var(--muted);border:2px solid var(--edge);box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 6%,transparent),0 3px 0 var(--edge);transition:transform .2s var(--ease),background .2s}
+.nav button[aria-current="page"]{background:var(--butter);color:var(--on-acc);transform:translateY(-6px) scale(1.08);box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 45%,transparent),0 4px 0 var(--edge)}
+.nav button svg{width:21px;height:21px}
+.nav{justify-content:safe center;padding-top:13px}
+/* Mapa de niveles sobre terreno pintado */
+.path{margin:18px 4px 18px}
+.path::before{content:'';position:absolute;inset:-16px -8px;background:url(assets/map/pradera.webp) center/cover;border-radius:26px;border:2px solid var(--edge);box-shadow:var(--bump),inset 0 0 40px rgba(40,25,10,.35);z-index:0}
+.path > *{position:absolute;z-index:1}
+.path > .path-line{z-index:1}
+.path .node-wrap{z-index:2}
+.path-line .todo{stroke:rgba(70,45,20,.55);stroke-width:7;stroke-dasharray:1 13}
+.path-line .walked{stroke:#FFF3C4;stroke-width:9;filter:drop-shadow(0 2px 0 rgba(70,45,20,.6))}
+.path .node-name{background:rgba(255,248,230,.88);color:#2A1C10;padding:3px 9px;border-radius:999px;font-weight:700;box-shadow:0 2px 0 rgba(70,45,20,.35)}
