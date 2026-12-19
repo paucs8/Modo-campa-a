@@ -1541,3 +1541,13 @@ img[src$="cofre.png"],img[src$="cofre-abierto.png"]{image-rendering:auto}
 .bank-list li{display:flex;justify-content:space-between;gap:8px;font-size:14px}
 .bank-list small{opacity:.65}
 .bank .lnk{background:none;border:0;color:inherit;text-decoration:underline;padding:0;font:inherit;cursor:pointer}
+/* Al elegir campaña se ve su jefe */
+.tpl-boss{position:relative;flex:0 0 58px;width:58px;height:58px;border-radius:16px;background:radial-gradient(circle at 50% 60%,rgba(255,220,160,.16),rgba(255,255,255,.03) 70%);display:grid;place-items:center}
+.tpl-boss img{width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.tpl-boss i{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:15px;line-height:1;background:var(--bg2,#2a1f17);border-radius:50%;padding:3px}
+.tpl-bn{opacity:.75;font-weight:600;color:var(--butter)}
+.coop-sheet{text-align:left}
+.coop-hero{font-size:46px;line-height:1;margin:4px 0 8px}
+.coop-sheet h3{margin:4px 0 8px}
+.coop-camp{font-weight:700;font-size:18px;margin:0 0 6px}
+.coop-sheet .edit-row{margin-top:14px}

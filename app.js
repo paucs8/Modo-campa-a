@@ -238,6 +238,46 @@ const TEMPLATES = [
     level('Contacto', [count('Mensajes o emails enviados', 60, 30), count('Publicaciones enseñando trabajo', 40, 8), count('Llamadas o reuniones', 60, 5)]),
     level('Propuestas', [count('Presupuestos enviados', 60, 5), mission('Primer cliente nuevo cerrado', 60)]),
     level('Jefe final', [count('Clientes nuevos cerrados', 150, 5), mission('Conseguir una recomendación o reseña', 30)]) ] },
+  { key: 'viaje', emoji: '✈️', name: 'Preparar un viaje', sub: 'Ahorrarlo, reservarlo y disfrutarlo', icon: 'flag', color: 'blue', bank: true, levels: () => [
+    level('Plan', [mission('Elegir destino y fechas', 30), auto('Poner en la hucha cuánto cuesta el viaje', 15, 'savegoal')]),
+    level('Ahorro', [auto('Llegar al 50% del viaje', 60, 'save', { pct: 0.5 }), mission('Reservar vuelos o transporte', 30)]),
+    level('Preparativos', [auto('Tener todo el viaje ahorrado', 60, 'save', { pct: 1 }), mission('Reservar alojamiento', 30), mission('Hacer la lista de cosas que ver', 15)]),
+    level('Jefe final', [mission('¡Irse de viaje!', 150), mission('Hacer un álbum o vídeo del viaje', 30)]) ] },
+  { key: 'proyecto', emoji: '🚀', name: 'Sacar un proyecto adelante', sub: 'De la idea a lanzarlo', icon: 'code', color: 'lilac', levels: () => [
+    level('Idea', [mission('Definir qué es y para quién', 30), mission('Lista de tareas hasta lanzarlo', 30), mission('Poner fecha de lanzamiento', 15)]),
+    level('Arranque', [count('Sesiones de trabajo de 1 hora', 80, 10), mission('Primera versión que se pueda enseñar', 60)]),
+    level('Opiniones', [count('Personas que lo han probado o visto', 60, 5), mission('Aplicar los cambios importantes', 30)]),
+    level('Jefe final', [mission('Lanzarlo', 150), mission('Celebrarlo', 15)]) ] },
+  { key: 'orden', emoji: '🧹', name: 'Casa en orden', sub: 'Menos trastos y un sitio para cada cosa', icon: 'house', color: 'lime', levels: () => [
+    level('Arranque', [mission('Vaciar y ordenar un cajón', 15), mission('Llenar una bolsa de cosas para tirar o donar', 30)]),
+    level('Zonas', [mission('Armario ordenado', 30), mission('Cocina ordenada', 30), mission('Escritorio despejado', 30)]),
+    level('Rutina', [count('Días con 10 minutos de orden', 60, 14), mission('Vender o regalar algo que no uso', 30)]),
+    level('Jefe final', [mission('Toda la casa ordenada una semana seguida', 150)]) ] },
+  { key: 'dieta', emoji: '🥗', name: 'Comer sano', sub: 'Menos antojos y más comida de verdad', icon: 'heart', color: 'lime', levels: () => [
+    level('Arranque', [mission('Mirar qué como en una semana normal', 15), count('Días bebiendo 2 litros de agua', 40, 7)]),
+    level('Base', [count('Días sin bollería ni dulces', 60, 14), count('Comidas con verdura', 60, 20)]),
+    level('Hábito', [count('Semanas cocinando en casa casi todos los días', 60, 4), mission('Cambiar el refresco por agua', 30)]),
+    level('Jefe final', [count('Días comiendo bien', 150, 60)]) ] },
+  { key: 'dormir', emoji: '😴', name: 'Dormir mejor', sub: 'Acostarse a su hora y despertar con energía', icon: 'heart', color: 'lilac', levels: () => [
+    level('Arranque', [mission('Elegir una hora fija para acostarme', 15), count('Noches sin pantallas 30 minutos antes', 40, 5)]),
+    level('Rutina', [count('Noches durmiendo 7 horas o más', 60, 14), mission('Nada de café después de las 4', 30)]),
+    level('Constancia', [count('Días levantándome a la misma hora', 60, 14), mission('Dormitorio oscuro y sin ruido', 30)]),
+    level('Jefe final', [count('Noches durmiendo bien', 150, 30)]) ] },
+  { key: 'calma', emoji: '🧘', name: 'Menos estrés', sub: 'Parar, respirar y desconectar de verdad', icon: 'heart', color: 'blue', levels: () => [
+    level('Arranque', [mission('Apuntar qué es lo que más me estresa', 15), count('Días meditando 5 minutos', 40, 7)]),
+    level('Base', [count('Días meditando', 60, 21), count('Paseos sin móvil', 40, 5)]),
+    level('Equilibrio', [mission('Un día entero desconectado', 60), count('Noches apuntando 3 cosas buenas del día', 60, 14)]),
+    level('Jefe final', [count('Días con un rato para mí', 150, 60)]) ] },
+  { key: 'musica', emoji: '🎸', name: 'Aprender un instrumento', sub: 'De las primeras notas a tocar para alguien', icon: 'star', color: 'orange', levels: () => [
+    level('Arranque', [mission('Tener el instrumento listo y afinado', 15), count('Prácticas de 15 minutos', 50, 7)]),
+    level('Base', [mission('Primera canción entera', 60), count('Prácticas', 80, 25)]),
+    level('Repertorio', [count('Canciones aprendidas', 80, 5), mission('Grabarme tocando', 30)]),
+    level('Jefe final', [mission('Tocar delante de alguien', 150), count('Canciones nuevas aprendidas', 60, 5)]) ] },
+  { key: 'crear', emoji: '✏️', name: 'Crear contenido', sub: 'Dibujar, escribir o hacer vídeos y enseñarlo', icon: 'camera', color: 'pink', levels: () => [
+    level('Arranque', [mission('Elegir qué voy a crear y dónde lo enseño', 15), count('Sesiones creando', 50, 5)]),
+    level('Hábito', [count('Piezas terminadas', 80, 5), count('Sesiones creando', 60, 20)]),
+    level('Público', [count('Piezas publicadas', 80, 10), mission('Pedir opinión a alguien que sepa', 30)]),
+    level('Jefe final', [count('Piezas publicadas', 150, 30), mission('Una pieza de la que esté orgulloso', 30)]) ] },
   { key: 'examen', emoji: '📚', name: 'Aprobar un examen', sub: 'Del temario al aprobado', icon: 'book', color: 'blue', levels: () => [
     level('Organización', [mission('Apuntar la fecha del examen', 10), mission('Reunir todos los apuntes', 20), mission('Hacer un calendario de estudio', 30)]),
     level('Estudio', [count('Sesiones de 45 minutos', 200, 20), mission('Resumen de cada tema', 50), count('Repasos de temas', 50, 10)]),
@@ -1121,6 +1161,25 @@ async function startShared(c, partnerId) {
   update(s => s.campaigns.push(Object.assign(c, { shared: { id, with: r.user_id, withName: r.name, status: 'pending' } })), { reward: false });
   notify(r.user_id, 'invite', '🤝 Campaña doble', `${S.name} te invita a «${c.name}» juntos`);
   scrollTop0(); toast(`🤝 Invitación enviada a ${r.name}`);
+}
+/** Aviso al entrar: una vez la novedad de las campañas dobles, y cada invitación nueva que te llegue. */
+function viewCoopSheet() {
+  if (!S.onboarded || !cloud.user || ui.sharedState !== 'ok' || ui.qmark || ui.qlog || ui.startPick) return '';
+  const seen = S.coopSeen || [], inv = (ui.coopInvites || []).find(r => !seen.includes(r.id));
+  if (inv) { const from = (inv.names || {})[inv.created_by] || 'Alguien';
+    return html`<div class="sheet-bg" data-act="coopSheetClose" data-id="${inv.id}"></div><section class="sheet coop-sheet" role="dialog" aria-label="Invitación a una campaña doble"><div class="sheet-grip"></div>
+      <div class="coop-hero">🤝</div><h3>${esc(from)} quiere hacer una campaña contigo</h3>
+      <p class="coop-camp">«${esc(inv.data.name)}»</p>
+      <p class="hint">Tendréis las mismas misiones y el mismo jefe. Cualquiera de los dos puede marcar, lo veis al momento y la XP os la lleváis los dos.</p>
+      <div class="edit-row"><button class="btn primary wide" data-act="coopAccept" data-id="${inv.id}">Unirme</button><button class="btn ghost" data-act="coopDecline" data-id="${inv.id}">No, gracias</button></div>
+      <button class="btn ghost sm" data-act="coopSheetClose" data-id="${inv.id}">Decidirlo luego</button></section>`; }
+  const mates = (ui.ranking || []).filter(r => r.user_id !== cloud.user.id);
+  if (S.coopNews || !mates.length) return '';
+  return html`<div class="sheet-bg" data-act="coopSheetClose"></div><section class="sheet coop-sheet" role="dialog" aria-label="Novedad: campañas dobles"><div class="sheet-grip"></div>
+    <div class="coop-hero">🤝</div><span class="label">Novedad</span><h3>Campañas dobles</h3>
+    <p>Ahora puedes hacer una campaña con quien quieras del grupo: las mismas misiones, el mismo jefe y la XP para los dos.</p>
+    <p class="hint">Por ejemplo: ahorrar para algo juntos, preparar una carrera, aprender un idioma o captar clientes. Al crear una campaña, elige con quién en «¿Con quién?».</p>
+    <div class="edit-row"><button class="btn primary wide" data-act="coopTry">Crear una</button><button class="btn ghost" data-act="coopSheetClose">Luego</button></div></section>`;
 }
 function viewCoopInvites() {
   const list = ui.coopInvites || [];
@@ -2254,7 +2313,7 @@ function viewNewCampaign() {
   const mates = cloud.user && ui.sharedState !== 'missing' ? (ui.ranking || []).filter(r => r.user_id !== cloud.user.id) : [];
   return html`<section class="panel new-camp"><h3>Nueva campaña</h3>
     ${mates.length ? `<span class="label">¿Con quién?</span><div class="chips coop-with"><button class="chip-btn" data-act="coopWith" aria-pressed="${!ui.coopWith}">Solo yo</button>${mates.map(r => `<button class="chip-btn" data-act="coopWith" data-k="${r.user_id}" aria-pressed="${ui.coopWith === r.user_id}">🤝 ${esc(r.name)}</button>`).join('')}</div>${ui.coopWith ? '<p class="hint">Campaña doble: las mismas misiones y el mismo jefe para los dos, y la XP para los dos. Le llega una invitación.</p>' : ''}` : ''}
-    ${list.length ? html`<span class="label">Elige una ya montada</span><ul class="tpl-list">${list.map(t => `<li><button class="tpl" data-act="addTemplate" data-k="${t.key}" aria-expanded="${ui.goalFor === t.key}"><span class="tpl-e">${t.emoji}</span><span class="txt"><b>${esc(t.name)}</b><small>${TEMPLATE_GOALS[t.key] ? 'Eliges qué quieres conseguir' : esc(t.sub)} · ${t.levels().length} niveles</small></span><span class="tpl-add">${GLYPH.plus}</span></button>${ui.goalFor === t.key ? viewGoalPick(t.key, null, '¿Qué quieres conseguir?') : ''}</li>`).join('')}</ul>` : ''}
+    ${list.length ? html`<span class="label">Elige una ya montada</span><ul class="tpl-list">${list.map(t => { const art = bossArt({ id: t.key, tpl: t.key, name: t.name, tracker: t.key === 'fisico' ? 'body' : undefined, levels: [] }); return `<li><button class="tpl" data-act="addTemplate" data-k="${t.key}" aria-expanded="${ui.goalFor === t.key}"><span class="tpl-boss"><img src="${art.base}" alt="" loading="lazy"><i>${t.emoji}</i></span><span class="txt"><b>${esc(t.name)}</b><small>${TEMPLATE_GOALS[t.key] ? 'Eliges qué quieres conseguir' : esc(t.sub)} · ${t.levels().length} niveles</small><small class="tpl-bn">Jefe: ${art.name}</small></span><span class="tpl-add">${GLYPH.plus}</span></button>${ui.goalFor === t.key ? viewGoalPick(t.key, null, '¿Qué quieres conseguir?') : ''}</li>`; }).join('')}</ul>` : ''}
     <span class="label">O créala desde cero</span>
     <input id="nc-name" placeholder="Ej: Ahorrar 3.000 €" maxlength="40">
     <div class="icons">${Object.keys(ICONS).map(k => `<button data-act="pickIcon" data-k="${k}" aria-pressed="${k === ui.newIcon}" aria-label="${k}">${ICONS[k]}</button>`)}</div>
@@ -2295,14 +2354,14 @@ function viewGiftCard() {
 }
 function viewHome() {
   const list = homePanels();
-  return viewInstallCard() + viewHero() + viewGiftCard() + viewReactCard() + viewStarter() + viewPushCard() + list.map(k => HOME_PANELS[k].view()).join('')
+  return viewCoopInvites() + viewInstallCard() + viewHero() + viewGiftCard() + viewReactCard() + viewStarter() + viewPushCard() + list.map(k => HOME_PANELS[k].view()).join('')
     + (ui.sortHome ? html`<section class="panel nofold porder"><h3>Orden del inicio <span class="label">Toca las flechas</span></h3>
       <ol>${list.map((k, i) => `<li><span>${HOME_PANELS[k].name}</span><span class="pbtns"><button class="icon-b" data-act="homeMove" data-k="${k}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir">↑</button><button class="icon-b" data-act="homeMove" data-k="${k}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="Bajar">↓</button></span></li>`).join('')}</ol>
       <div class="edit-row">${when(S.homeOrder, '<button class="btn ghost sm" data-act="homeReset">Orden de siempre</button>')}<button class="btn primary sm" data-act="sortHome">Listo</button></div></section>`
       : '<button class="btn ghost sm home-sort" data-act="sortHome">↕ Ordenar el inicio</button>');
 }
 function viewCampaignsHome() {
-  return html`${viewCoopInvites()}<section class="stack"><h2 class="sec-t spread-t">Tus campañas${when(S.campaigns.length > 1, `<button class="btn ghost sm" data-act="sortCamps">${ui.sortCamps ? 'Listo' : 'Ordenar'}</button>`)}</h2>
+  return html`<section class="stack"><h2 class="sec-t spread-t">Tus campañas${when(S.campaigns.length > 1, `<button class="btn ghost sm" data-act="sortCamps">${ui.sortCamps ? 'Listo' : 'Ordenar'}</button>`)}</h2>
     ${ui.sortCamps ? `<ol class="porder-list">${S.campaigns.map((c, i) => `<li><span class="dot" style="background:${colorVar(c)}">${ICONS[c.icon] || ICONS.star}</span><span class="nm">${esc(c.name)}</span><span class="pbtns"><button class="icon-b" data-act="campMove" data-id="${c.id}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir ${esc(c.name)}">↑</button><button class="icon-b" data-act="campMove" data-id="${c.id}" data-d="1" ${i < S.campaigns.length - 1 ? '' : 'disabled'} aria-label="Bajar ${esc(c.name)}">↓</button></span></li>`).join('')}</ol><p class="hint">Este orden es el de aquí y el de la barra de abajo.</p>`
     : `<div class="grid">${S.campaigns.map(viewCampaignCard).join('')}
     <button class="cc add" data-act="toggleNewCampaign">${GLYPH.plus}Nueva campaña</button></div>`}</section>${when(ui.addingCampaign, viewNewCampaign())}`;
@@ -2969,11 +3028,19 @@ function viewMap(c) {
 }
 // Cada campaña tiene su jefe (criaturas pintadas generadas en ComfyUI)
 const BOSS_ART = {
-  carnet: ['carnet', 'El Diablillo del Volante'], fisico: ['fisico', 'El Ogro Vago'], ahorro: ['ahorro', 'El Sapo Tacaño'], examen: ['libro', 'El Búho Sabihondo'],
+  carnet: ['carnet', 'El Diablillo del Volante'], fisico: ['fisico', 'El Ogro Vago'], ahorro: ['ahorro', 'El Sapo Tacaño'], examen: ['tachon', 'El Tachón Rojo'],
   leer: ['libro', 'El Búho Sabihondo'], movil: ['movil', 'El Fantasma de la Pantalla'], baile: ['baile', 'El Espíritu Llama'], correr: ['correr', 'El Espíritu del Viento'],
-  idioma: ['idioma', 'El Charlatán'], casa: ['golem', 'El Gólem del Alquiler'], clientes: ['dragon', 'El Dragón del Ya Te Diré'], skate: ['skate', 'El Trasgo'], fumar: ['humo', 'El Diablo de Humo'], cocina: ['cocina', 'El Fueguito'],
+  idioma: ['idioma', 'El Charlatán'], casa: ['casero', 'El Gólem del Alquiler'], clientes: ['bandeja', 'El Dragón del Ya Te Diré'],
+  proyecto: ['procrastina', 'La Procrastinación'], dormir: ['insomnio', 'El Insomnio'], musica: ['desafinado', 'El Desafinado'], crear: ['hoja', 'La Hoja en Blanco'],
+  orden: ['desorden', 'El Monstruo del Desorden'], dieta: ['antojo', 'El Antojo'], calma: ['estres', 'La Nube del Estrés'], viaje: ['maleta', 'La Maleta Glotona'], skate: ['skate', 'El Trasgo'], fumar: ['humo', 'El Diablo de Humo'], cocina: ['cocina', 'El Fueguito'],
 };
-const BOSS_WORDS = [[/coche|carnet|conduc/, 'carnet'], [/gym|fisic|muscul|peso|entren/, 'fisico'], [/ahorr|dinero|gasto/, 'ahorro'], [/examen|estudi|leer|libro|lectura|oposic/, 'leer'], [/movil|pantalla|redes/, 'movil'], [/baile|bail|danza/, 'baile'], [/correr|running|carrera|km/, 'correr'], [/idioma|ingles|frances|aleman|italiano|japones/, 'idioma'], [/skate|patin/, 'skate'], [/fumar|humo|tabaco|vape/, 'fumar'], [/cocin|receta|comer/, 'cocina']];
+// Campañas hechas a mano: el jefe se elige por el nombre (gana la primera que encaje)
+const BOSS_WORDS = [[/coche|carnet|conduc/, 'carnet'], [/ordenar|limpi|desorden|armario|minimal/, 'orden'], [/casa|piso|vivienda|hipoteca|alquiler|entrada/, 'casa'], [/client|negocio|ventas|freelance|emprend|captac/, 'clientes'],
+  [/examen|oposic|selectividad|aprobar|evau|carrera universit/, 'examen'], [/gym|fisic|muscul|peso|entren/, 'fisico'], [/viaj|vuelo|mochiler|vacacion/, 'viaje'], [/ahorr|dinero|gasto/, 'ahorro'],
+  [/dormir|sueno|descans|insomn|madrug/, 'dormir'], [/music|guitarra|piano|cantar|bateria|instrumento|ukelele|violin/, 'musica'],
+  [/dibuj|escrib|pintar|novela|blog|youtube|contenido|podcast|ilustr|tiktok|instagram/, 'crear'],
+  [/dieta|comer sano|comer mejor|azucar|nutric|adelgaz|antojo|alimenta/, 'dieta'], [/estres|ansiedad|medit|mindful|calma|yoga|relaj/, 'calma'],
+  [/leer|libro|lectura|estudi/, 'leer'], [/movil|pantalla|redes/, 'movil'], [/baile|bail|danza/, 'baile'], [/correr|running|carrera|km/, 'correr'], [/idioma|ingles|frances|aleman|italiano|japones/, 'idioma'], [/skate|patin/, 'skate'], [/fumar|humo|tabaco|vape/, 'fumar'], [/cocin|receta|comer/, 'cocina'], [/proyecto|trabajo|tarea|productiv|procrastin|tfg|tfm|startup|\bapp\b|\bweb\b/, 'proyecto']];
 // Evolución del jefe: al tumbarlo, vuelve más fuerte con los objetivos repetibles más difíciles (el doble).
 // Las misiones de una sola vez (foto, apuntar peso…) no se repiten.
 function evolveLevels(c) {
@@ -2992,7 +3059,7 @@ const bossKey = c => c.tracker === 'body' ? 'fisico' : BOSS_ART[c.id] ? c.id : B
 // Campañas con final (el carnet, un examen…): una vez conseguido no tiene sentido volver a empezar.
 // Ahí el jefe va cambiando de fase mientras avanzas por los niveles. Las infinitas (entrenar, ahorrar, leer…)
 // son las que, al tumbarlo, pueden hacerlo evolucionar con objetivos más difíciles.
-const bossFinite = c => !!(goalOf(c.tpl, c.goal) || {}).finite || c.tpl === 'casa' || ['carnet', 'examen'].includes(bossKey(c)) || /carnet|examen|oposici|aprobar/.test(normTxt(c.name)) || !evolveLevels(c);
+const bossFinite = c => !!(goalOf(c.tpl, c.goal) || {}).finite || ['casa', 'viaje', 'proyecto'].includes(c.tpl) || ['carnet', 'examen'].includes(bossKey(c)) || /carnet|examen|oposici|aprobar/.test(normTxt(c.name)) || !evolveLevels(c);
 function bossStage(c) {
   if (!bossFinite(c)) return (c.past || []).length + 1;
   const b = boss(c), n = c.levels.length;
@@ -3177,7 +3244,7 @@ function render() {
   }
   nav.hidden = false;
   const main = campaign ? viewCampaign(campaign) : ui.view === 'shop' ? viewShop() : ui.view === 'ranking' ? viewRanking() : ui.view === 'profile' ? viewProfile() : ui.view === 'player' ? viewPlayer() : ui.view === 'ideas' ? viewIdeas() : ui.view.startsWith('rt:') && S.routines.some(r => 'rt:' + r.id === ui.view) ? viewRoutinePage(S.routines.find(r => 'rt:' + r.id === ui.view)) : viewHome();
-  document.getElementById('app').innerHTML = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.qmark ? viewQuickMark() : '') + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
+  document.getElementById('app').innerHTML = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.qmark ? viewQuickMark() : '') + viewCoopSheet() + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
     + `<datalist id="ex-list">${COMMON_EXERCISES.map(n => `<option value="${n}">`).join('')}</datalist>`;
   nav.innerHTML = viewNav();
   enhance();
@@ -3479,14 +3546,17 @@ const actions = {
     update(() => { e.del = true; e.at = Date.now(); }, { reward: false });
   },
   coopWith: el => { ui.coopWith = el.dataset.k || null; render(); },
+  coopSheetClose: el => { const id = el.dataset.id; update(s => { if (id) s.coopSeen = [...(s.coopSeen || []), id].slice(-30); else s.coopNews = true; }, { reward: false }); },
+  coopTry: () => { update(s => { s.coopNews = true; }, { reward: false }); Object.assign(ui, { view: 'home', addingCampaign: true }); render(); const p = document.querySelector('.new-camp'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   coopAccept: async el => {
+    S.coopSeen = [...(S.coopSeen || []), el.dataset.id].slice(-30);
     const { error } = await cloud.client.from('shared_campaigns').update({ status: 'active' }).eq('id', el.dataset.id);
     if (error) { toast('No se pudo unir'); return; }
     await loadShared();
     const c = S.campaigns.find(x => x.shared && x.shared.id === el.dataset.id);
     if (c) { update(() => {}, { reward: false }); Object.assign(ui, { view: c.id }); render(); toast(`🤝 ¡A por «${c.name}» juntos!`); }
   },
-  coopDecline: async el => { await cloud.client.from('shared_campaigns').update({ status: 'declined' }).eq('id', el.dataset.id); loadShared(); },
+  coopDecline: async el => { S.coopSeen = [...(S.coopSeen || []), el.dataset.id].slice(-30); persist(); await cloud.client.from('shared_campaigns').update({ status: 'declined' }).eq('id', el.dataset.id); loadShared(); },
   setGoal: el => {
     const c = S.campaigns.find(x => x.id === ui.view), goal = c && goalOf(c.tpl, el.dataset.g);
     if (!goal || c.goal === goal.key) return;
