@@ -2297,6 +2297,13 @@ function viewBank(c) {
     <div class="inrow"><input id="bank-amt" type="number" inputmode="decimal" placeholder="Cantidad en €" aria-label="Cantidad"><button class="btn primary" data-act="bankAdd">＋ Añadir</button><button class="btn ghost" data-act="bankAdd" data-neg="1">Sacar</button></div>
     ${list.length ? `<ul class="bank-list">${list.map(e => `<li><span>${e.amt < 0 ? '↘' : '↗'} <b class="num">${euros(Math.abs(e.amt))}</b> · ${esc(e.who === me || !c.shared ? 'Tú' : e.name || '')}</span><small>${new Date(e.d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${e.who === me || !c.shared ? ` · <button class="lnk" data-act="bankDel" data-id="${e.id}">${ui.armed === 'bank:' + e.id ? '¿Quitar?' : 'quitar'}</button>` : ''}</small></li>`).join('')}</ul>` : '<p class="hint">Apunta lo que vais metiendo y aquí veréis cómo crece.</p>'}</section>`;
 }
+const coopMates = () => (cloud.user && ui.sharedState === 'ok' ? (ui.ranking || []).filter(r => r.user_id !== cloud.user.id) : []);
+/** Último paso al empezar una campaña: ¿sola o con alguien? */
+function viewWhoPick(k, g, owned) {
+  return `<div class="goal-pick who-pick"><b class="goal-q">¿Con quién la quieres hacer?</b>
+    ${owned ? '' : `<button class="goal-opt" data-act="addTemplate" data-k="${k}" data-g="${g || ''}" data-w="solo"><b>🙋 Solo yo</b><small>Tu campaña, a tu ritmo</small></button>`}
+    ${coopMates().map(r => `<button class="goal-opt" data-act="addTemplate" data-k="${k}" data-g="${g || ''}" data-w="${r.user_id}"><b>🤝 Con ${esc(r.name)}</b><small>Mismas misiones y mismo jefe, XP para los dos. Le llega una invitación</small></button>`).join('')}</div>`;
+}
 function viewGoalPick(tpl, cur, title, camp) {
   return `<div class="goal-pick">${title ? `<b class="goal-q">${title}</b>` : ''}${TEMPLATE_GOALS[tpl].map(g => `<button class="goal-opt" data-act="${camp ? 'setGoal' : 'addTemplate'}" data-k="${tpl}" data-g="${g.key}" aria-pressed="${g.key === cur}"><b>${g.label}${camp && ui.armed === 'goal:' + g.key ? ' · ¿Cambiar?' : ''}</b><small>${g.sub}</small></button>`).join('')}</div>`;
 }
@@ -2307,17 +2314,18 @@ function viewGoal(c) {
     ${viewGoalPick(c.tpl, c.goal, '', true)}<p class="hint">Lo que ya llevas hecho se guarda: lo que encaja sigue contando y el resto conserva su XP.</p></section>`;
 }
 function viewNewCampaign() {
-  const have = ui.coopWith ? new Set(['fisico']) : new Set(S.campaigns.map(c => c.tpl || c.id));   // doble: puedes repetir una que ya tienes sola
+  const have = new Set(S.campaigns.filter(c => !c.shared).map(c => c.tpl || c.id));
   const base = defaultCampaigns().filter(c => !have.has(c.id)).map(c => ({ key: c.id, emoji: c.id === 'carnet' ? '🚗' : '💪', name: c.name, sub: c.sub, levels: () => c.levels, base: true }));
-  const list = [...base, ...TEMPLATES.filter(t => !have.has(t.key))];
-  const mates = cloud.user && ui.sharedState !== 'missing' ? (ui.ranking || []).filter(r => r.user_id !== cloud.user.id) : [];
+  const mates = coopMates();
+  // Las que ya tienes sola siguen saliendo si hay con quién hacerlas (como campaña doble)
+  const list = [...base, ...TEMPLATES.filter(t => !have.has(t.key) || mates.length).map(t => Object.assign({}, t, { owned: have.has(t.key) }))];
   return html`<section class="panel new-camp"><h3>Nueva campaña</h3>
-    ${mates.length ? `<span class="label">¿Con quién?</span><div class="chips coop-with"><button class="chip-btn" data-act="coopWith" aria-pressed="${!ui.coopWith}">Solo yo</button>${mates.map(r => `<button class="chip-btn" data-act="coopWith" data-k="${r.user_id}" aria-pressed="${ui.coopWith === r.user_id}">🤝 ${esc(r.name)}</button>`).join('')}</div>${ui.coopWith ? '<p class="hint">Campaña doble: las mismas misiones y el mismo jefe para los dos, y la XP para los dos. Le llega una invitación.</p>' : ''}` : ''}
-    ${list.length ? html`<span class="label">Elige una ya montada</span><ul class="tpl-list">${list.map(t => { const art = bossArt({ id: t.key, tpl: t.key, name: t.name, tracker: t.key === 'fisico' ? 'body' : undefined, levels: [] }); return `<li><button class="tpl" data-act="addTemplate" data-k="${t.key}" aria-expanded="${ui.goalFor === t.key}"><span class="tpl-boss"><img src="${art.base}" alt="" loading="lazy"><i>${t.emoji}</i></span><span class="txt"><b>${esc(t.name)}</b><small>${TEMPLATE_GOALS[t.key] ? 'Eliges qué quieres conseguir' : esc(t.sub)} · ${t.levels().length} niveles</small><small class="tpl-bn">Jefe: ${art.name}</small></span><span class="tpl-add">${GLYPH.plus}</span></button>${ui.goalFor === t.key ? viewGoalPick(t.key, null, '¿Qué quieres conseguir?') : ''}</li>`; }).join('')}</ul>` : ''}
+    ${list.length ? html`<span class="label">Elige una ya montada</span><ul class="tpl-list">${list.map(t => { const art = bossArt({ id: t.key, tpl: t.key, name: t.name, tracker: t.key === 'fisico' ? 'body' : undefined, levels: [] }); return `<li><button class="tpl" data-act="addTemplate" data-k="${t.key}" aria-expanded="${ui.goalFor === t.key}"><span class="tpl-boss"><img src="${art.base}" alt="" loading="lazy"><i>${t.emoji}</i></span><span class="txt"><b>${esc(t.name)}</b><small>${TEMPLATE_GOALS[t.key] ? 'Eliges qué quieres conseguir' : esc(t.sub)} · ${t.levels().length} niveles</small><small class="tpl-bn">Jefe: ${art.name}${t.owned ? ' · ya la tienes, puedes hacerla con alguien' : ''}</small></span><span class="tpl-add">${GLYPH.plus}</span></button>${ui.whoFor && ui.whoFor.k === t.key ? viewWhoPick(t.key, ui.whoFor.g, t.owned) : ui.goalFor === t.key ? viewGoalPick(t.key, null, '¿Qué quieres conseguir?') : ''}</li>`; }).join('')}</ul>` : ''}
     <span class="label">O créala desde cero</span>
     <input id="nc-name" placeholder="Ej: Ahorrar 3.000 €" maxlength="40">
     <div class="icons">${Object.keys(ICONS).map(k => `<button data-act="pickIcon" data-k="${k}" aria-pressed="${k === ui.newIcon}" aria-label="${k}">${ICONS[k]}</button>`)}</div>
     <div class="swatches">${COLORS.map(k => `<button data-act="pickColor" data-k="${k}" aria-pressed="${k === ui.newColor}" aria-label="Color ${k}" style="background:var(--${k})"></button>`)}</div>
+    ${mates.length ? `<span class="label">¿Con quién la quieres hacer?</span><div class="chips coop-with"><button class="chip-btn" data-act="coopWith" aria-pressed="${!ui.coopWith}">Solo yo</button>${mates.map(r => `<button class="chip-btn" data-act="coopWith" data-k="${r.user_id}" aria-pressed="${ui.coopWith === r.user_id}">🤝 ${esc(r.name)}</button>`).join('')}</div>` : ''}
     <div class="edit-row"><button class="btn primary" data-act="createCampaign">Crear campaña</button><button class="btn ghost" data-act="toggleNewCampaign">Cancelar</button></div>
     <p class="hint">Las ya montadas las puedes editar después: cambiar misiones, añadir niveles… Las de cero empiezan con un nivel vacío.</p></section>`;
 }
@@ -3515,9 +3523,12 @@ const actions = {
   pickColor: el => { ui.newColor = el.dataset.k; document.querySelectorAll('.swatches button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === ui.newColor)); },
   addTemplate: el => {
     const k = el.dataset.k, t = TEMPLATES.find(x => x.key === k), base = defaultCampaigns().find(c => c.id === k);
-    if (TEMPLATE_GOALS[k] && !el.dataset.g) { ui.goalFor = ui.goalFor === k ? null : k; render(); return; }
-    ui.goalFor = null;
-    const c = t ? fromTemplate(t, el.dataset.g) : base;
+    if (TEMPLATE_GOALS[k] && !el.dataset.g) { ui.whoFor = null; ui.goalFor = ui.goalFor === k ? null : k; render(); return; }
+    // Después del objetivo (si lo hay), con quién: solo si hay alguien con quien hacerla y no es Físico
+    if (!el.dataset.w && k !== 'fisico' && coopMates().length) { ui.whoFor = ui.whoFor && ui.whoFor.k === k && !el.dataset.g ? null : { k, g: el.dataset.g || '' }; render(); return; }
+    ui.goalFor = null; ui.whoFor = null;
+    ui.coopWith = el.dataset.w && el.dataset.w !== 'solo' ? el.dataset.w : null;
+    const c = t ? fromTemplate(t, el.dataset.g || undefined) : base;
     if (!c) return;
     if (ui.coopWith) { if (c.tracker === 'body') { toast('Físico va con tus entrenos: esa no puede ser doble'); return; } startShared(JSON.parse(JSON.stringify(c)), ui.coopWith); return; }
     Object.assign(ui, { addingCampaign: false, view: c.id, editing: false });
