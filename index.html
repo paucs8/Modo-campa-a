@@ -12,8 +12,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Campaña">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/png" href="icons/favicon-cofre.png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon-cofre.png">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
@@ -21,17 +21,17 @@
   <script>try{var t=localStorage.getItem('modo-campana-tono');if(t)document.documentElement.dataset.tone=t}catch(e){}</script>
   <style>
     #boot{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(90% 50% at 50% 0%,#3B2A1A,#15100B 70%);transition:opacity .35s,visibility .35s}
-    #boot img{width:96px;height:96px;object-fit:contain;animation:bootbob 1.2s ease-in-out infinite}
+    #boot img{width:min(62vw,260px);height:auto;object-fit:contain;animation:bootpop .9s ease-out both}
     #boot i{width:120px;height:6px;border-radius:3px;background:#2A2017;overflow:hidden;position:relative}
     #boot i::after{content:"";position:absolute;inset:0;width:40%;border-radius:3px;background:#FCE58E;animation:bootbar 1s ease-in-out infinite}
     body.ready #boot{opacity:0;visibility:hidden}
-    @keyframes bootbob{50%{transform:translateY(-8px)}}
+    @keyframes bootpop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
     @keyframes bootbar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
     @media (prefers-reduced-motion:reduce){#boot img,#boot i::after{animation:none}}
   </style>
 </head>
 <body>
-  <div id="boot" aria-label="Cargando"><img src="assets/cofre.png" alt=""><i></i></div>
+  <div id="boot" aria-label="Cargando"><img src="assets/logo.png" alt="Modo Campaña"><i></i></div>
   <script>setTimeout(function(){document.body.classList.add('ready')},8000)</script>
   <div id="scroll"><div class="wrap" id="app"></div></div>
   <nav class="nav" id="nav" aria-label="Secciones"></nav>

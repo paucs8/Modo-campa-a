@@ -3432,7 +3432,7 @@ const actions = {
   pushOff: () => disablePush(),
   pushKind: el => { const k = el.dataset.k; avisos.kinds = avisos.kinds.includes(k) ? avisos.kinds.filter(x => x !== k) : [...avisos.kinds, k]; savePushLocal(); pushSync(true); render(); },
   pushTest: async () => {
-    try { const reg = await navigator.serviceWorker.ready; await reg.showNotification('🔔 Así te llegarán los avisos', { body: 'Todo listo. Te avisaré cuando haga falta.', icon: 'icons/icon-192-cofre.png', badge: 'icons/favicon-cofre.png' }); }
+    try { const reg = await navigator.serviceWorker.ready; await reg.showNotification('🔔 Así te llegarán los avisos', { body: 'Todo listo. Te avisaré cuando haga falta.', icon: 'icons/icon-192.png', badge: 'icons/favicon.png' }); }
     catch (e) { toast('No se pudo mostrar el aviso'); }
   },
   toggleRival: el => {

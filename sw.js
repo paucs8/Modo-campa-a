@@ -1,11 +1,11 @@
 // Guarda la app en el móvil para que abra rápido y funcione sin conexión.
 // Al cambiar cualquier archivo, sube VERSION para que los móviles descarguen la nueva.
-const VERSION = 'v101';
+const VERSION = 'v102';
 const CACHE = `modo-campana-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'config.js', 'character.js', 'scene.js', 'manifest.webmanifest',
-  'icons/icon-192-cofre.png', 'icons/icon-512-cofre.png', 'icons/apple-touch-icon-cofre.png', 'icons/favicon-cofre.png',
-  'assets/cofre.png', 'assets/plaza3d.jpg', 'assets/cofre-abierto.png', 'assets/moneda.png', 'assets/jefe.png',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png',
+  'assets/cofre.png', 'assets/logo.png', 'assets/plaza3d.jpg', 'assets/cofre-abierto.png', 'assets/moneda.png', 'assets/jefe.png',
   'assets/items/llavero.png', 'assets/items/botella.png', 'assets/items/auriculares.png', 'assets/items/movil.png',
   'assets/items/mancuerna.png', 'assets/items/handycam.png', 'assets/items/skate.png',
 ];
@@ -45,7 +45,7 @@ self.addEventListener('push', event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { title: 'Modo Campaña', body: event.data ? event.data.text() : '' }; }
   event.waitUntil(self.registration.showNotification(data.title || 'Modo Campaña', {
-    body: data.body || '', icon: 'icons/icon-192-cofre.png', badge: 'icons/favicon-cofre.png',
+    body: data.body || '', icon: 'icons/icon-192.png', badge: 'icons/favicon.png',
     tag: data.tag || 'modo-campana', renotify: true, data: { url: data.url || './' },
   }));
 });
