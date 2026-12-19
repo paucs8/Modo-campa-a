@@ -242,21 +242,9 @@ const TEMPLATES = [
     level('Control', [count('Días sin redes sociales', 60, 3), count('Días con menos de 2 h de pantalla', 60, 7)]),
     level('Libre', [mission('Borrar la app que más tiempo me quita (una semana)', 60), count('Días con menos de 2 h de pantalla', 100, 21)]),
     level('Jefe final', [mission('Un mes con menos de 2 h al día', 200)]) ] },
-  { key: 'baile', emoji: '💃', name: 'Baile', sub: 'Mejorar técnica y aprender coreos', icon: 'heart', color: 'pink', levels: () => [
-    level('Base', [count('Clases o vídeos de técnica', 50, 5), count('Días estirando después de bailar', 30, 5), mission('Grabarme bailando para verme', 20)]),
-    level('Coreos', [count('Coreos aprendidas enteras', 80, 3), count('Prácticas de 30 minutos', 80, 15)]),
-    level('Escenario', [mission('Bailar delante de alguien', 60), mission('Probar una clase de otro estilo', 40)]),
-    level('Jefe final', [mission('Crear y grabar una coreo propia', 200)]) ] },
-  { key: 'correr', emoji: '🏃', name: 'Correr 5 km', sub: 'De cero a 5 km sin parar', icon: 'flag', color: 'orange', levels: () => [
-    level('Arranque', [count('Salidas de correr y andar 20 min', 60, 6)]),
-    level('Base', [mission('Correr 2 km sin parar', 50), mission('Correr 3 km sin parar', 70)]),
-    level('Ritmo', [mission('Correr 4 km sin parar', 80), count('Salidas a correr', 80, 15)]),
-    level('Jefe final', [mission('Correr 5 km sin parar', 200), mission('Apuntarme a una carrera popular', 60)]) ] },
-  { key: 'idioma', emoji: '🗣️', name: 'Aprender un idioma', sub: 'Constancia y perder la vergüenza', icon: 'book', color: 'blue', levels: () => [
-    level('Arranque', [mission('Elegir app, curso o profe', 20), count('Días practicando 10 minutos', 50, 7)]),
-    level('Base', [count('Días practicando', 80, 30), count('Capítulos de serie en ese idioma', 40, 5)]),
-    level('Conversación', [mission('Primera conversación de 5 minutos', 80), count('Conversaciones', 80, 5)]),
-    level('Jefe final', [mission('Aprobar un examen de nivel o hablar 15 minutos seguidos', 250)]) ] },
+  { key: 'baile', emoji: '💃', name: 'Baile', sub: 'Mejorar técnica y aprender coreos', icon: 'heart', color: 'pink', levels: () => TEMPLATE_GOALS.baile[0].levels() },
+  { key: 'correr', emoji: '🏃', name: 'Correr 5 km', sub: 'De cero a 5 km sin parar', icon: 'flag', color: 'orange', levels: () => TEMPLATE_GOALS.correr[0].levels() },
+  { key: 'idioma', emoji: '🗣️', name: 'Aprender un idioma', sub: 'Constancia y perder la vergüenza', icon: 'book', color: 'blue', levels: () => TEMPLATE_GOALS.idioma[0].levels() },
   { key: 'skate', emoji: '🛹', name: 'Skate', sub: 'Trucos nuevos y clips', icon: 'star', color: 'orange', levels: () => [
     level('Base', [mission('Ollie limpio y alto', 40), mission('Shove-it', 40), count('Sesiones de skate', 50, 5)]),
     level('Trucos', [count('Intentos de kickflip', 60, 100), mission('Primer kickflip aterrizado', 80), mission('Bajar un bordillo o escalón', 50)]),
@@ -273,11 +261,89 @@ const TEMPLATES = [
     level('Chef', [mission('Preparar comida para toda la semana (táper)', 60), mission('Cocinar un plato de otro país', 40)]),
     level('Jefe final', [mission('Hacer una cena para amigos', 200)]) ] },
 ];
+// Al apuntarse a una campaña se elige qué se quiere conseguir con ella (no todo el mundo quiere lo mismo).
+// Las misiones «enlazadas» (linked) se suman solas con los entrenos de ese tipo y no dan XP aparte:
+// la XP ya la da el entreno, así no cuenta doble.
+const danceAuto = (xp, target) => auto('Clases o entrenos de baile', xp, 'dance', { target, linked: true });
+const runAuto = (name, xp, target) => auto(name, xp, 'run', { target, linked: true });
+const TEMPLATE_GOALS = {
+  baile: [
+    { key: 'crear', label: '✨ Crear mi coreo', sub: 'Llegar a montar y grabar una coreo propia', levels: () => [
+      level('Base', [danceAuto(40, 5), count('Días practicando técnica en casa', 50, 5), mission('Grabarme bailando para verme', 20)]),
+      level('Coreos', [count('Coreos aprendidas enteras', 80, 3), danceAuto(80, 20)]),
+      level('Escenario', [mission('Bailar delante de alguien', 60), mission('Probar una clase de otro estilo', 40)]),
+      level('Jefe final', [mission('Crear y grabar una coreo propia', 200)])] },
+    { key: 'coreos', label: '🎵 Aprender coreos', sub: 'Sacar coreos enteras y bailarlas', levels: () => [
+      level('Base', [danceAuto(40, 5), count('Días estirando después de bailar', 30, 5), mission('Grabarme bailando para verme', 20)]),
+      level('Coreos', [count('Coreos aprendidas enteras', 80, 3), danceAuto(80, 20)]),
+      level('Escenario', [mission('Bailar una coreo entera delante de alguien', 60), mission('Probar una clase de otro estilo', 40)]),
+      level('Jefe final', [count('Coreos nuevas aprendidas enteras', 200, 7), mission('Grabar una coreo entera sin parar', 60)])] },
+    { key: 'tecnica', label: '📈 Mejorar en clase', sub: 'Ir a clase con constancia y notar que bailas mejor', levels: () => [
+      level('Base', [danceAuto(40, 5), count('Días estirando después de bailar', 30, 5), mission('Grabarme bailando para verme', 20)]),
+      level('Constancia', [danceAuto(60, 20), mission('Probar una clase de otro estilo', 40), count('Días practicando técnica en casa', 50, 5)]),
+      level('Nivel', [danceAuto(80, 40), mission('Grabarme otra vez y compararlo con el primer vídeo', 40), mission('Bailar delante de alguien', 60)]),
+      level('Jefe final', [mission('Pasar a un nivel o grupo más avanzado', 200), danceAuto(100, 60)])] },
+  ],
+  idioma: [
+    { key: 'hablar', label: '💬 Hablarlo mejor', sub: 'Soltarme y perder la vergüenza', levels: () => [
+      level('Arranque', [mission('Elegir app, curso o profe', 20), count('Días practicando 10 minutos', 50, 7)]),
+      level('Base', [count('Días practicando', 80, 30), count('Capítulos de serie en ese idioma', 40, 5)]),
+      level('Conversación', [mission('Primera conversación de 5 minutos', 80), count('Conversaciones', 80, 5)]),
+      level('Jefe final', [mission('Hablar 15 minutos seguidos sin pasarme al español', 200), count('Conversaciones', 80, 15)])] },
+    { key: 'examen', label: '📝 Aprobar un examen oficial', sub: 'Sacarme el título (B1, B2, First…)', finite: true, levels: () => [
+      level('Arranque', [mission('Elegir el examen y el nivel', 20), mission('Apuntar la fecha del examen', 20), count('Días practicando 10 minutos', 50, 7)]),
+      level('Base', [count('Días practicando', 80, 30), count('Sesiones de estudio de 45 minutos', 80, 15)]),
+      level('Práctica', [count('Exámenes de prueba', 80, 5), mission('Simulacro de la parte oral', 50)]),
+      level('Jefe final', [mission('Aprobar el examen', 250)])] },
+    { key: 'entender', label: '🎬 Entenderlo', sub: 'Series, música y viajes sin depender de nadie', levels: () => [
+      level('Arranque', [mission('Elegir app, curso o profe', 20), count('Días practicando 10 minutos', 50, 7)]),
+      level('Base', [count('Días practicando', 80, 30), count('Capítulos de serie en ese idioma', 40, 5)]),
+      level('Escucha', [count('Capítulos sin subtítulos en español', 80, 10), mission('Leer un artículo o cuento entero', 40)]),
+      level('Jefe final', [mission('Ver una peli entera sin subtítulos en español', 150), mission('Defenderme solo en un viaje', 100)])] },
+  ],
+  correr: [
+    { key: '5k', label: '🏁 Correr 5 km', sub: 'De cero a 5 km sin parar', levels: () => [
+      level('Arranque', [runAuto('Salidas a correr (o correr y andar)', 60, 6)]),
+      level('Base', [mission('Correr 2 km sin parar', 50), mission('Correr 3 km sin parar', 70)]),
+      level('Ritmo', [mission('Correr 4 km sin parar', 80), runAuto('Salidas a correr', 80, 20)]),
+      level('Jefe final', [mission('Correr 5 km sin parar', 200), mission('Apuntarme a una carrera popular', 60)])] },
+    { key: '10k', label: '🏅 Correr 10 km', sub: 'Para quien ya aguanta un rato', levels: () => [
+      level('Arranque', [runAuto('Salidas a correr', 60, 6), mission('Correr 3 km sin parar', 40)]),
+      level('Base', [mission('Correr 5 km sin parar', 70), runAuto('Salidas a correr', 80, 20)]),
+      level('Ritmo', [mission('Correr 8 km sin parar', 80), runAuto('Salidas a correr', 80, 35)]),
+      level('Jefe final', [mission('Correr 10 km sin parar', 200), mission('Apuntarme a una carrera de 10 km', 60)])] },
+    { key: 'habito', label: '🔁 Coger el hábito', sub: 'Salir a correr con constancia, sin distancia fija', levels: () => [
+      level('Arranque', [runAuto('Salidas a correr', 60, 6)]),
+      level('Base', [runAuto('Salidas a correr', 80, 20), mission('Correr 30 minutos sin parar', 60)]),
+      level('Constancia', [runAuto('Salidas a correr', 80, 40), count('Semanas saliendo 2 veces o más', 60, 4)]),
+      level('Jefe final', [runAuto('Salidas a correr', 150, 80), mission('Un mes sin saltarme ninguna semana', 150)])] },
+  ],
+};
+const goalOf = (tpl, g) => { const list = TEMPLATE_GOALS[tpl]; return list ? list.find(x => x.key === g) || null : null; };
+/** Cambia el objetivo de una campaña sin perder lo hecho: lo que coincide se queda y lo que sobra guarda su XP. */
+function applyGoal(c, goal) {
+  const old = c.levels.flatMap(l => l.missions), used = new Set(), fresh = goal.levels();
+  fresh.forEach(l => { l.missions = l.missions.map(m => {
+    const o = old.find(x => !used.has(x) && x.name === m.name && (x.type || '') === (m.type || '') && (x.auto || '') === (m.auto || ''));
+    if (!o) return m;
+    used.add(o);
+    if (o.type === 'count') { o.unit = unitXP(o); o.target = m.target; o.xp = m.xp; }
+    return o;
+  }); });
+  const left = old.filter(m => !used.has(m) && m.type !== 'auto' && missionXP(m) > 0);
+  if (left.length) c.kept = [...(c.kept || []), ...left];
+  c.levels = fresh; c.goal = goal.key; c.sub = goal.sub;
+}
+// Qué entrenos cuentan para cada campaña enlazada
+const DANCE_RE = /bail|danza|dance|coreo|salsa|bachata|kizomba|jazz|heels|hip ?hop|ballet|contempo|reggaet|twerk|zumba|k-?pop|dancehall|flamenco|tango|swing|lindy|sevillanas/;
+const isDanceSession = se => se.qtype === 'baile' || DANCE_RE.test(normTxt(se.rname || se.activity || ''));
+const isRunSession = se => se.qtype === 'correr' || /correr|running|carrera|trote|footing|jogging/.test(normTxt(se.rname || se.activity || ''))
+  || Object.values(se.ex || {}).some(v => Array.isArray(v) && v.some(x => x && +x.km > 0));
 /** Campañas con un check de "¿lo has hecho hoy?" que suma un día a sus contadores de días. */
 const DAY_CHECKS = { leer: { q: '¿Has leído hoy?', past: '¿Leíste', yes: 'Hoy has leído', match: /^Días leyendo/i, emoji: '📖' } };
 const dayCheckOf = c => DAY_CHECKS[c.tpl] || (/^leer más$/i.test(c.name || '') ? DAY_CHECKS.leer : null);
 const dayCheckStreak = c => { const set = new Set(c.checkDays || []); let d = set.has(today()) ? today() : addDays(today(), -1), n = 0; while (set.has(d)) { n++; d = addDays(d, -1); } return n; };
-const fromTemplate = t => ({ id: uid(), tpl: t.key, name: t.name, icon: t.icon, color: t.color, sub: t.sub, levels: t.levels() });
+const fromTemplate = (t, g) => { const goal = goalOf(t.key, g); return { id: uid(), tpl: t.key, name: t.name, icon: t.icon, color: t.color, sub: goal ? goal.sub : t.sub, levels: goal ? goal.levels() : t.levels(), goal: goal ? goal.key : undefined }; };
 function defaultRoutines() {
   return [
     { id: uid(), name: 'En casa', exercises: [exercise('Flexiones', 3, 8, 15, 'reps'), exercise('Sentadillas', 3, 15, 25, 'reps'), exercise('Fondos en silla', 3, 8, 15, 'reps'), exercise('Plancha', 3, 0, 0, 'seg')] },
@@ -458,7 +524,7 @@ function totalRecords() {
 }
 
 // Misiones automáticas: valor actual de cada contador
-const COUNTERS = { train: () => S.train.length, prs: totalRecords };
+const COUNTERS = { train: () => S.train.length, prs: totalRecords, dance: () => S.sessions.filter(isDanceSession).length, run: () => S.sessions.filter(isRunSession).length };
 function autoProgress(m) {
   const w = S.weight, cur = lastKg();
   switch (m.auto) {
@@ -479,6 +545,7 @@ const isDone = m => progress(m) >= 1;
 const unitXP = m => m.unit || Math.max(1, Math.round(m.xp / Math.max(1, m.target || 1)));
 const unitAt = (m, d) => (m.unitNew && d >= m.unitNew.from ? m.unitNew.unit : unitXP(m));
 function missionXP(m) {
+  if (m.linked) return 0;   // la XP ya la dio el entreno
   if (m.type !== 'count') return isDone(m) ? m.xp : 0;
   const n = Math.min(m.count || 0, m.target);
   if (!m.unitNew) return n * unitXP(m);
@@ -497,7 +564,7 @@ const avg = list => (list.length ? list.reduce((a, m) => a + progress(m), 0) / l
 const levelProgress = l => avg(l.missions);
 const campaignProgress = c => avg(c.levels.flatMap(l => l.missions));
 // Niveles de fases anteriores (tras evolucionar al jefe): ya no se ven en el camino pero su XP sigue contando
-const levelsAll = c => [...(c.past || []).flatMap(p => p.levels), ...c.levels];
+const levelsAll = c => [...(c.past || []).flatMap(p => p.levels), ...(c.kept ? [{ id: 'kept', name: '', missions: c.kept }] : []), ...c.levels];
 const allMissions = () => S.campaigns.flatMap(c => levelsAll(c).flatMap(l => l.missions));
 function currentLevelIndex(c) {
   const i = c.levels.findIndex(l => !(l.missions.length && levelProgress(l) >= 1));
@@ -2032,12 +2099,21 @@ function viewInventory() {
       : `<div class="item locked" title="Puede salirte al subir de nivel">${inner}</div>`;
   })}</div><p class="hint inv-hint">Cada nivel nuevo eliges un objeto. Toca los tuyos para enseñarlos junto a tu personaje u ocultarlos (hasta ${SHOW_MAX} a la vez).</p></section>`;
 }
+function viewGoalPick(tpl, cur, title, camp) {
+  return `<div class="goal-pick">${title ? `<b class="goal-q">${title}</b>` : ''}${TEMPLATE_GOALS[tpl].map(g => `<button class="goal-opt" data-act="${camp ? 'setGoal' : 'addTemplate'}" data-k="${tpl}" data-g="${g.key}" aria-pressed="${g.key === cur}"><b>${g.label}${camp && ui.armed === 'goal:' + g.key ? ' · ¿Cambiar?' : ''}</b><small>${g.sub}</small></button>`).join('')}</div>`;
+}
+/** En las campañas con varios objetivos: elegirlo si aún no lo tiene, o cambiarlo en «Editar». */
+function viewGoal(c) {
+  if (!TEMPLATE_GOALS[c.tpl] || (c.goal && !ui.editing)) return '';
+  return html`<section class="panel goal-panel"><h3>${c.goal ? 'Objetivo de la campaña' : '¿Qué quieres conseguir con esta campaña?'}</h3>
+    ${viewGoalPick(c.tpl, c.goal, '', true)}<p class="hint">Lo que ya llevas hecho se guarda: lo que encaja sigue contando y el resto conserva su XP.</p></section>`;
+}
 function viewNewCampaign() {
   const have = new Set(S.campaigns.map(c => c.tpl || c.id));
   const base = defaultCampaigns().filter(c => !have.has(c.id)).map(c => ({ key: c.id, emoji: c.id === 'carnet' ? '🚗' : '💪', name: c.name, sub: c.sub, levels: () => c.levels, base: true }));
   const list = [...base, ...TEMPLATES.filter(t => !have.has(t.key))];
   return html`<section class="panel new-camp"><h3>Nueva campaña</h3>
-    ${list.length ? html`<span class="label">Elige una ya montada</span><ul class="tpl-list">${list.map(t => `<li><button class="tpl" data-act="addTemplate" data-k="${t.key}"><span class="tpl-e">${t.emoji}</span><span class="txt"><b>${esc(t.name)}</b><small>${esc(t.sub)} · ${t.levels().length} niveles</small></span><span class="tpl-add">${GLYPH.plus}</span></button></li>`).join('')}</ul>` : ''}
+    ${list.length ? html`<span class="label">Elige una ya montada</span><ul class="tpl-list">${list.map(t => `<li><button class="tpl" data-act="addTemplate" data-k="${t.key}" aria-expanded="${ui.goalFor === t.key}"><span class="tpl-e">${t.emoji}</span><span class="txt"><b>${esc(t.name)}</b><small>${TEMPLATE_GOALS[t.key] ? 'Eliges qué quieres conseguir' : esc(t.sub)} · ${t.levels().length} niveles</small></span><span class="tpl-add">${GLYPH.plus}</span></button>${ui.goalFor === t.key ? viewGoalPick(t.key, null, '¿Qué quieres conseguir?') : ''}</li>`).join('')}</ul>` : ''}
     <span class="label">O créala desde cero</span>
     <input id="nc-name" placeholder="Ej: Ahorrar 3.000 €" maxlength="40">
     <div class="icons">${Object.keys(ICONS).map(k => `<button data-act="pickIcon" data-k="${k}" aria-pressed="${k === ui.newIcon}" aria-label="${k}">${ICONS[k]}</button>`)}</div>
@@ -2327,6 +2403,8 @@ function viewQuickDone(todays, done) {
 }
 // Marcar rápido: solo el rato y qué tipo de entreno (la XP sale de ahí)
 const QM_TYPES = { fuerza: { label: '🏋️ Fuerza', int: 'media', hint: 'Pesas, máquinas, calistenia' }, cardio: { label: '🏃 Cardio', int: 'fuerte', hint: 'Correr, bici, comba, boxeo, HIIT' }, actividad: { label: '⚽ Actividad', int: 'media', hint: 'Partido, baile, nadar, escalar…' } };
+Object.assign(QM_TYPES, { baile: { label: '💃 Baile', int: 'media', camp: 'baile' }, correr: { label: '👟 Correr', int: 'fuerte', camp: 'correr' } });
+const qmShown = () => Object.entries(QM_TYPES).filter(([, v]) => !v.camp || S.campaigns.some(c => c.tpl === v.camp));
 const qmType = q => (QM_TYPES[q.type] ? q.type : q.int === 'fuerte' ? 'cardio' : 'fuerza');
 function viewQuickMark() {
   const q = ui.qmark; q.type = qmType(q); q.int = QM_TYPES[q.type].int;
@@ -2334,7 +2412,7 @@ function viewQuickMark() {
   return html`<div class="sheet-bg" data-act="qmClose"></div><section class="sheet qmark" role="dialog" aria-label="Marcar entreno"><div class="sheet-grip"></div>
     <div class="edit-row spread"><h3>Entreno ${deDay(ui.logDay || 0)}</h3><button class="btn ghost" data-act="qmClose">Cerrar</button></div>
     <span class="label">¿Cuánto rato?</span><div class="chips">${[...new Set([30, 45, 60, 90, 120, q.mins])].sort((a, b) => a - b).map(m => `<button class="chip-btn" data-act="qmMins" data-k="${m}" aria-pressed="${q.mins === m}">${m < 60 ? m + ' min' : String(m / 60).replace('.', ',') + ' h'}</button>`).join('')}</div>
-    <span class="label">¿Qué has hecho?</span><div class="chips">${Object.entries(QM_TYPES).map(([k, v]) => `<button class="chip-btn" data-act="qmType" data-k="${k}" aria-pressed="${q.type === k}">${v.label}</button>`).join('')}</div>
+    <span class="label">¿Qué has hecho?</span><div class="chips">${qmShown().map(([k, v]) => `<button class="chip-btn" data-act="qmType" data-k="${k}" aria-pressed="${q.type === k}">${v.label}</button>`).join('')}</div>
     <button class="btn primary wide" data-act="qmSave">Marcar · +${xp} XP</button>
 </section>`;
 }
@@ -2694,7 +2772,7 @@ function viewMission(c, l, m) {
     detail = bar(p, 'mbar');
   } else if (m.type === 'auto') {
     control = '<span class="auto">auto</span>';
-    if (COUNTERS[m.auto]) { title += `: ${autoGoal(m)}`; detail = `<small class="num">${Math.min(autoDone(m), autoGoal(m))}/${autoGoal(m)}</small>` + bar(p, 'mbar'); }
+    if (COUNTERS[m.auto]) { title += `: ${autoGoal(m)}`; detail = `<small class="num">${Math.min(autoDone(m), autoGoal(m))}/${autoGoal(m)}</small>` + bar(p, 'mbar') + (m.linked ? `<small class="m-link">Se suma solo al apuntar un entreno de ${m.auto === 'dance' ? 'baile' : 'correr'}</small>` : ''); }
     else if (m.auto === 'wloss' || m.auto === 'wreach') detail = `<small class="num">${pct(p)}%</small>` + bar(p, 'mbar');
   }
   const box = !m.type || m.type === 'check'
@@ -2703,7 +2781,7 @@ function viewMission(c, l, m) {
   const doneDate = done && m.doneAt && m.type !== 'auto' ? `<small>${new Date(m.doneAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</small>` : '';
   return html`<li class="m ${done ? 'done' : ''}" data-c="${c.id}" data-l="${l.id}" data-m="${m.id}">${box}
     <div class="txt"><span>${title}</span>${detail}${doneDate}</div>
-    ${ui.editing ? confirmBtn('deleteMission', m.id, 'Quitar') : control}<span class="xp">${m.type === 'count' ? `+${unitXP(m)} c/u` : `+${m.xp}`}</span></li>`;
+    ${ui.editing ? confirmBtn('deleteMission', m.id, 'Quitar') : control}<span class="xp">${m.linked ? 'entreno' : m.type === 'count' ? `+${unitXP(m)} c/u` : `+${m.xp}`}</span></li>`;
 }
 function viewLevel(c, l, i, current, forceOpen = false) {
   const p = levelProgress(l), done = l.missions.length && p >= 1, state = done ? 'done' : i === current ? 'current' : 'upcoming';
@@ -2759,7 +2837,7 @@ function evolveLevels(c) {
   const x15 = v => Math.max(5, Math.round(v * 1.5 / 5) * 5);
   const out = c.levels.map(l => level(l.name, l.missions.flatMap(m => {
     if (m.type === 'count') { const unit = unitAt(m, today()), target = Math.max(2, Math.round(m.target * 2)); return [count(m.name, unit * target, target)].map(n => Object.assign(n, { unit })); }
-    if (m.type === 'auto' && COUNTERS[m.auto]) { const now = COUNTERS[m.auto](), goal = Math.round(autoGoal(m) * 1.5); return [auto(m.name, x15(m.xp), m.auto, { from: now, target: now + goal })]; }
+    if (m.type === 'auto' && COUNTERS[m.auto]) { const now = COUNTERS[m.auto](), goal = Math.round(autoGoal(m) * 1.5); return [auto(m.name, x15(m.xp), m.auto, { from: now, target: now + goal, linked: m.linked })]; }
     if (m.type === 'auto' && m.auto === 'wloss') return [auto(m.name.replace(/[\d,.]+ ?kg/, `${String(m.kg * 1.6).replace('.', ',')} kg`), x15(m.xp), 'wloss', { kg: Math.round(m.kg * 1.6 * 2) / 2 })];
     return [];
   }))).filter(l => l.missions.length);
@@ -2771,7 +2849,7 @@ const bossKey = c => c.tracker === 'body' ? 'fisico' : BOSS_ART[c.id] ? c.id : B
 // Campañas con final (el carnet, un examen…): una vez conseguido no tiene sentido volver a empezar.
 // Ahí el jefe va cambiando de fase mientras avanzas por los niveles. Las infinitas (entrenar, ahorrar, leer…)
 // son las que, al tumbarlo, pueden hacerlo evolucionar con objetivos más difíciles.
-const bossFinite = c => ['carnet', 'examen'].includes(bossKey(c)) || /carnet|examen|oposici|aprobar/.test(normTxt(c.name)) || !evolveLevels(c);
+const bossFinite = c => !!(goalOf(c.tpl, c.goal) || {}).finite || ['carnet', 'examen'].includes(bossKey(c)) || /carnet|examen|oposici|aprobar/.test(normTxt(c.name)) || !evolveLevels(c);
 function bossStage(c) {
   if (!bossFinite(c)) return (c.past || []).length + 1;
   const b = boss(c), n = c.levels.length;
@@ -2836,7 +2914,7 @@ function viewCampaign(c) {
       <div class="edit-row">${when(ui.editing && S.campaigns.length > 1, `<button class="btn danger on-color" data-act="deleteCampaign">${ui.armed === c.id ? '¿Borrar campaña?' : 'Borrar'}</button>`)}<button class="btn dark" data-act="toggleEditing">${ui.editing ? 'Listo' : 'Editar'}</button></div></div>
     ${bar(p)}${when(ui.editing, `<div class="swatches camp-col" role="radiogroup" aria-label="Color de la campaña"><span class="label">Color</span>${COLORS.map(k => `<button data-act="campColor" data-k="${k}" aria-pressed="${k === c.color}" aria-label="Color ${k}" style="background:var(--${k})"></button>`).join('')}</div>`)}
     ${when(c.tracker !== 'body' && (ui.editing || c.paused), `<div class="pause-row ${c.paused ? 'on' : ''}"><span>${c.paused ? '⏸ <b>En espera.</b> No te salen misiones suyas cada día y no cuenta en tu contra.' : '¿Ahora no puedes avanzar aquí (esperando clases, fechas…)?'}</span><button class="btn ${c.paused ? 'dark' : 'ghost'} sm" data-act="campPause">${c.paused ? 'Reanudar' : 'Poner en espera'}</button></div>`)}</section>
-    ${when(ui.editing, viewPanelOrder(c))}
+    ${viewGoal(c)}${when(ui.editing, viewPanelOrder(c))}
     ${c.tracker === 'body' && !ui.editing ? viewFisicoTabs(c) : campaignPanels(c).map(k => PANELS[k].view(c)).join('')}
     ${viewCampaignInfo(c)}`;
 }
@@ -3226,11 +3304,21 @@ const actions = {
   pickColor: el => { ui.newColor = el.dataset.k; document.querySelectorAll('.swatches button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === ui.newColor)); },
   addTemplate: el => {
     const k = el.dataset.k, t = TEMPLATES.find(x => x.key === k), base = defaultCampaigns().find(c => c.id === k);
-    const c = t ? fromTemplate(t) : base;
+    if (TEMPLATE_GOALS[k] && !el.dataset.g) { ui.goalFor = ui.goalFor === k ? null : k; render(); return; }
+    ui.goalFor = null;
+    const c = t ? fromTemplate(t, el.dataset.g) : base;
     if (!c) return;
     Object.assign(ui, { addingCampaign: false, view: c.id, editing: false });
     update(s => { if (!s.campaigns.some(x => x.id === c.id)) s.campaigns.push(c); }, { reward: false });
     scrollTop0(); toast(`${t ? t.emoji : '✨'} Campaña «${c.name}» lista. ¡A por el nivel 1!`);
+  },
+  setGoal: el => {
+    const c = S.campaigns.find(x => x.id === ui.view), goal = c && goalOf(c.tpl, el.dataset.g);
+    if (!goal || c.goal === goal.key) return;
+    if (c.goal && ui.armed !== 'goal:' + goal.key) { ui.armed = 'goal:' + goal.key; render(); return; }
+    ui.armed = null;
+    update(() => applyGoal(c, goal), { reward: false });
+    toast(`🎯 Objetivo: ${goal.label.replace(/^\S+ /, '')}. Lo que ya habías hecho se queda`);
   },
   createCampaign: () => {
     const input = document.getElementById('nc-name'), name = input.value.trim();
@@ -3858,7 +3946,7 @@ document.addEventListener('click', ev => {
   if (!el) return;
   const name = el.dataset.act;
   // Los botones de dos toques (borrar, comprar, canjear) guardan su confirmación
-  if (!/delete/i.test(name) && !name.startsWith('buy') && name !== 'discardSession' && name !== 'campEvolve') ui.armed = null;
+  if (!/delete/i.test(name) && !name.startsWith('buy') && name !== 'discardSession' && name !== 'campEvolve' && name !== 'setGoal') ui.armed = null;
   if (actions[name]) actions[name](el, ev);
 });
 document.addEventListener('keydown', ev => {

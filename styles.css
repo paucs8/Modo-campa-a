@@ -1517,3 +1517,12 @@ body::before{background:radial-gradient(60% 50% at 25% 10%,var(--glow2),transpar
 /* Cofre pintado (ya no es pixel art) */
 img[src$="cofre.png"],img[src$="cofre-abierto.png"]{image-rendering:auto}
 .chest img{width:54px}
+/* Objetivo de la campaña: se elige al apuntarse y se puede cambiar */
+.goal-pick{display:grid;gap:6px;margin:6px 0 4px}
+.goal-q{font-size:13px;margin:2px 2px 0}
+.goal-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line,rgba(255,255,255,.12));background:var(--card2,rgba(255,255,255,.04));color:inherit;font:inherit;cursor:pointer}
+.goal-opt b{font-size:14px}
+.goal-opt small{opacity:.7;font-size:12px}
+.goal-opt[aria-pressed="true"]{border-color:var(--butter);background:color-mix(in srgb,var(--butter) 14%,transparent)}
+.goal-panel .hint{margin-top:6px}
+.m-link{display:block;opacity:.65;font-size:11px;margin-top:2px}
