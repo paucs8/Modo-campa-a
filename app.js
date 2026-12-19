@@ -1066,6 +1066,8 @@ function useShields() {
 // Cada uno guarda su copia (para la XP, que se llevan los dos) y se sincroniza con la tabla shared_campaigns,
 // que solo pueden leer sus dos miembros. Al juntar copias gana lo último que se tocó de cada misión.
 const LOCAL_KEYS = ['shared', 'panels', 'paused', 'checkDays'];
+// Supabase (jsonb) devuelve las claves en otro orden: para comparar hay que ordenarlas, o parece que siempre cambia
+const stable = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x));
 const sharedPayload = c => { const o = {}; Object.keys(c).forEach(k => { if (!LOCAL_KEYS.includes(k)) o[k] = c[k]; }); return JSON.parse(JSON.stringify(o)); };
 function mergeShared(a, b) {
   if (!b || !b.levels) return a;
@@ -1108,6 +1110,7 @@ async function pushShared(id) {
   if (error || !row) return;
   const merged = mergeShared(sharedPayload(c), row.data);
   applySharedLocal(c, merged); persist();
+  if (stable(merged) === stable(row.data)) return;   // ya estaba igual: no reescribir (si no, los dos móviles se contestan sin fin)
   await cloud.client.from('shared_campaigns').update({ data: merged, updated_at: new Date().toISOString() }).eq('id', c.shared.id);
 }
 async function loadShared() {
@@ -1127,20 +1130,20 @@ async function loadShared() {
       return;
     }
     if (!local) { S.campaigns.push(Object.assign(JSON.parse(JSON.stringify(r.data)), { shared: { id: r.id, with: other, withName, status: r.status } })); changed = true; return; }
-    const before = JSON.stringify(sharedPayload(local)), doneBefore = local.levels.flatMap(l => l.missions).filter(isDone).length;
+    const before = stable(sharedPayload(local)), doneBefore = local.levels.flatMap(l => l.missions).filter(isDone).length;
     if (local.shared.status !== r.status) { if (r.status === 'active' && r.created_by === me) setTimeout(() => toast(`🤝 ${withName} se ha unido a «${local.name}»`), 600); local.shared.status = r.status; changed = true; }
     local.shared.withName = withName;
     const merged = mergeShared(sharedPayload(local), r.data);
-    if (JSON.stringify(merged) !== before) {
+    if (stable(merged) !== before) {
       applySharedLocal(local, merged); changed = true;
       if (local.levels.flatMap(l => l.missions).filter(isDone).length > doneBefore) setTimeout(() => toast(`🤝 ${withName} ha avanzado en «${local.name}»`), 800);
     }
-    if (JSON.stringify(merged) !== JSON.stringify(r.data)) queuePush(local.id);   // yo tenía algo que el otro no
+    if (stable(merged) !== stable(r.data)) queuePush(local.id);   // yo tenía algo que el otro no
   });
   // Si el otro dejó la campaña (ya no existe), te la quedas tú sola
   S.campaigns.forEach(c => { if (c.shared && c.shared.status === 'active' && !rows.some(r => r.id === c.shared.id)) { toast(`${c.shared.withName} ha dejado «${c.name}». Sigue siendo tuya`); delete c.shared; changed = true; } });
-  if (changed) persist();
-  if (!isTyping()) render();
+  if (changed) { persist(); if (!isTyping()) render(); }
+  else if (ui.coopInvites.length && !isTyping()) render();
 }
 let sharedTimer = null;
 function listenShared() {
