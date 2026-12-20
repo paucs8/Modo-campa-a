@@ -1720,3 +1720,13 @@ html[data-tone="aventura"] .hero .hstat .hic,html[data-tone="aventura"] .hero .c
 html[data-tone="aventura"] .hero .hero-stats{grid-template-columns:minmax(max-content,1.4fr) 1fr 1fr!important}
 html[data-tone="aventura"] .hero .hero-stats .coins-btn{display:flex!important;align-items:center}
 html[data-tone="aventura"] .hero .hero-stats > *{overflow:visible!important;padding:9px 10px!important}
+/* Ranking en 3D (Aventura): la escena ocupa más y la cabecera va encima del cielo */
+html[data-tone="aventura"] .plaza.p3{height:520px;margin-top:-190px;border-radius:0 0 30px 30px;background:#2A3350;margin-left:-16px;margin-right:-16px}
+html[data-tone="aventura"] .rank-hero{position:relative;z-index:3;background:none!important;border:0!important;box-shadow:none!important;pointer-events:auto}
+html[data-tone="aventura"] .rank-hero h2{font-size:38px!important;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+html[data-tone="aventura"] .rank-hero p{color:#E3E3F2!important;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+html[data-tone="aventura"] .p3-name{font-size:13px;padding:6px 11px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+html[data-tone="aventura"] .p3-tag.me .p3-name{box-shadow:0 0 0 2px #21180F,0 3px 0 rgba(0,0,0,.25)}
+html[data-tone="aventura"] .ranking li.me > *{outline:2px solid var(--lime);outline-offset:-2px;border-radius:18px}
+html[data-tone="aventura"] .rank-hero{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-tone="aventura"] .rank-hero::before,html[data-tone="aventura"] .rank-hero::after{display:none!important}
