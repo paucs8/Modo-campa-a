@@ -53,7 +53,7 @@ const GLYPH = {
 };
 
 /** Iconos pintados del HUD (assets/hud): mismo estilo que los jefes, en lugar de emojis. */
-const ic = (n, cls = '') => `<img class="hic ${cls}" src="assets/hud/${n}.webp" alt="" aria-hidden="true" loading="lazy">`;
+const ic = (n, cls = '') => `<img class="hic ${cls}" src="assets/hud/${n}.webp" alt="" aria-hidden="true" decoding="sync">`;
 const COLORS = ['lilac', 'orange', 'blue', 'lime', 'pink'];
 const RANKS = ['Novato', 'Aprendiz', 'Explorador', 'Veterano', 'Élite', 'Maestro', 'Leyenda'];
 const ITEMS = [
@@ -1651,7 +1651,7 @@ const viewColorPicker = (current, act, field = '') => {
 const avatarLatest = id => (CONFIG && CONFIG.supabaseUrl && id ? `${CONFIG.supabaseUrl}/storage/v1/object/public/avatares/${id}/latest.png?d=${today()}` : null);
 const illOf = r => (r.look && r.look.avatar) || (r.me ? S.avatarUrl : null) || avatarLatest(r.user_id);
 /** Imagen ilustrada con vuelta al pixel art si no existe todavía. */
-const illImg = (src, fallback, cls = '', items) => { const it = overlayItems(items); return `<img ${cls ? `class="${cls}"` : ''} src="${esc(src)}" ${it.length ? `data-items="${it.join(',')}" data-src="${esc(src)}"` : ''} alt="" onerror="this.onerror=null;this.removeAttribute('data-items');this.src='${fallback}';this.classList.add('pix');var p=this.parentNode;if(p&&p.classList)p.classList.remove('ill')">`; };
+const illImg = (src, fallback, cls = '', items) => { const it = overlayItems(items), ready = it.length && dressReady.get(src + '|' + it.join(',')); if (ready) return `<img ${cls ? `class="${cls}"` : ''} src="${ready}" alt="">`; return `<img ${cls ? `class="${cls}"` : ''} src="${esc(src)}" ${it.length ? `data-items="${it.join(',')}" data-src="${esc(src)}"` : ''} alt="" onerror="this.onerror=null;this.removeAttribute('data-items');this.src='${fallback}';this.classList.add('pix');var p=this.parentNode;if(p&&p.classList)p.classList.remove('ill')">`; };
 // Objetos junto al personaje: ya no se pegan en las manos (cada avatar tiene una postura y quedaban flotando).
 // Van de pie sobre unas peanas a los lados, como trofeos. Como mucho 3; cada uno elige cuáles enseñar.
 const SHOW_MAX = 3;
@@ -1661,7 +1661,7 @@ const ITEM_FIT = {
   skate: { w: 80, rot: -12 }, perro: { h: 86 }, gatito: { h: 80 }, balon: { h: 56 }, chestOpen: { w: 76 }, auriculares: {}, llavero: { h: 60 }, toalla: {},
 };
 const overlayItems = items => (items || []).filter(k => ITEM_FIT[k]).slice(0, SHOW_MAX);
-const dressCache = new Map();
+const dressCache = new Map(), dressReady = new Map();   // dressReady: ya pintados, para no parpadear al repintar
 function dressAvatar(src, items) {
   const key = src + '|' + items.join(',');
   if (!dressCache.has(key)) dressCache.set(key, new Promise((ok, ko) => {
@@ -1685,7 +1685,7 @@ function dressAvatar(src, items) {
         ctx.drawImage(im, -w / 2, -h, w, h);
         ctx.restore();
       });
-      ok(cv.toDataURL('image/png'));
+      const url = cv.toDataURL('image/png'); dressReady.set(key, url); ok(url);
     }).catch(ko);
   }));
   return dressCache.get(key);
@@ -3236,6 +3236,23 @@ function viewTrainQuick() {
     <button class="tq-now" data-act="openStart">${GLYPH.play}<span><b>O entrenar ahora</b> · la app te guía serie a serie con descansos</span></button></section>`;
 }
 
+// Al repintar se rehace todo el HTML; las imágenes que ya estaban cargadas se reutilizan tal cual
+// (si no, el móvil las deja en blanco un instante y se ve un parpadeo)
+function keepImages(root) {
+  const m = new Map();
+  root.querySelectorAll('img').forEach(i => { if (i.complete && i.naturalWidth && !i.closest('[data-p3]')) { const a = m.get(i.src) || []; a.push(i); m.set(i.src, a); } });
+  return m;
+}
+function reuseImages(root, m) {
+  if (!m.size) return;
+  root.querySelectorAll('img').forEach(n => {
+    const a = m.get(n.src); if (!a || !a.length || n.closest('[data-p3]')) return;
+    const o = a.shift();
+    [...o.attributes].forEach(at => { if (!n.hasAttribute(at.name)) o.removeAttribute(at.name); });
+    [...n.attributes].forEach(at => { if (at.name !== 'src' && o.getAttribute(at.name) !== at.value) o.setAttribute(at.name, at.value); });
+    n.replaceWith(o);
+  });
+}
 function render() {
   const campaign = S.campaigns.find(c => c.id === ui.view);
   if (!campaign && !['shop', 'ranking', 'profile', 'player', 'ideas'].includes(ui.view) && !S.routines.some(r => 'rt:' + r.id === ui.view)) ui.view = 'home';
@@ -3247,10 +3264,12 @@ function render() {
     return;
   }
   nav.hidden = false;
+  const appEl = document.getElementById('app'), oldImgs = keepImages(appEl);
   const main = campaign ? viewCampaign(campaign) : ui.view === 'shop' ? viewShop() : ui.view === 'ranking' ? viewRanking() : ui.view === 'profile' ? viewProfile() : ui.view === 'player' ? viewPlayer() : ui.view === 'ideas' ? viewIdeas() : ui.view.startsWith('rt:') && S.routines.some(r => 'rt:' + r.id === ui.view) ? viewRoutinePage(S.routines.find(r => 'rt:' + r.id === ui.view)) : viewHome();
   document.getElementById('app').innerHTML = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.qmark ? viewQuickMark() : '') + viewCoopSheet() + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
     + `<datalist id="ex-list">${COMMON_EXERCISES.map(n => `<option value="${n}">`).join('')}</datalist>`;
   nav.innerHTML = viewNav();
+  reuseImages(appEl, oldImgs);
   enhance();
   dressAvatars();
   syncPlaza3d();
