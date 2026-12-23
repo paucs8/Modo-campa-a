@@ -674,7 +674,10 @@ function sessionMinutes(se) {
 }
 const sessionIntensity = se => se.int || guessIntensity(se.activity || se.rname, Object.keys(se.ex || {}).map(id => (findExercise(id) || {}).name || ''));
 /** XP de una sesión: minutos (hasta 2 h) × intensidad. Como mínimo 2. Los récords suman aparte. */
-const sessionXP = se => Math.max(2, Math.round(Math.min(120, sessionMinutes(se)) * INTENSITY[sessionIntensity(se)].xpm));
+// Sparring o combate: cada round es esfuerzo máximo, así que suma aparte de los minutos de la clase
+const COMBAT_RE = /boxeo|\bbox|kick|muay|thai|mma|judo|jiu|bjj|lucha|karate|taekwondo|krav|sparring|combate/i;
+const ROUND_XP = 4;
+const sessionXP = se => Math.max(2, Math.round(Math.min(120, sessionMinutes(se)) * INTENSITY[sessionIntensity(se)].xpm)) + Math.min(12, se.rounds || 0) * ROUND_XP;
 /** XP del día: lo que pasa de 60 cuenta la mitad, para que se pueda entrenar varias veces sin que se dispare. */
 const dayXPfrom = raw => (raw <= 60 ? raw : 60 + Math.round((raw - 60) / 2));
 function trainByDay() {
@@ -2654,7 +2657,8 @@ const qInt = q => q.int || guessIntensity(q.mode === 'activity' ? q.activity : (
 function qEstimate(q) {
   const mins = parseInt(q.mins, 10) || 0;
   if (!mins) return 'Pon los minutos para saber cuánta XP te dará (si no, se calcula por las series).';
-  return `≈ +${Math.max(2, Math.round(Math.min(120, mins) * INTENSITY[qInt(q)].xpm))} XP por ${Math.min(120, mins)} min.`;
+  const rounds = Math.min(12, q.rounds || 0);
+  return `≈ +${Math.max(2, Math.round(Math.min(120, mins) * INTENSITY[qInt(q)].xpm)) + rounds * ROUND_XP} XP por ${Math.min(120, mins)} min${rounds ? ` y ${rounds} ${rounds === 1 ? 'round' : 'rounds'} de sparring` : ''}.`;
 }
 function viewQuickLog() {
   const q = ui.qlog, r = S.routines.find(x => x.id === q.routine), isAct = q.mode === 'activity';
@@ -2682,6 +2686,8 @@ function viewQuickLog() {
       <small class="hint">${INTENSITY[qInt(q)].hint}. ${qEstimate(q)}</small></div>
     <div class="qsec two"><label class="fld"><span>Duración (min)</span><div class="stp"><button class="stp-b" data-act="qMins" data-d="-5" aria-label="Menos minutos">−</button><input data-q="mins" inputmode="numeric" value="${esc(q.mins)}" placeholder="0" aria-label="Minutos"><span class="stp-u">min</span><button class="stp-b" data-act="qMins" data-d="5" aria-label="Más minutos">+</button></div></label>
       <label class="fld"><span>${isAct && /baile/i.test(q.activity) ? 'Coreografía' : 'Nota (opcional)'}</span><input data-q="note" value="${esc(q.note)}" maxlength="60" placeholder="${isAct && /baile/i.test(q.activity) ? 'Ej: coreo de Rosalía' : 'Ej: me he notado fuerte'}"></label></div>
+    ${COMBAT_RE.test(isAct ? q.activity || '' : r ? r.name + ' ' + (r.clase ? r.clase.act : '') : '') ? `<div class="qsec"><span class="label">🥊 Rounds de sparring</span><div class="stp rounds"><button class="stp-b" data-act="qRounds" data-d="-1" aria-label="Menos rounds">−</button><b class="num">${q.rounds || 0}</b><span class="stp-u">${(q.rounds || 0) === 1 ? 'round' : 'rounds'}</span><button class="stp-b" data-act="qRounds" data-d="1" aria-label="Más rounds">+</button></div>
+      <small class="hint">Cada round de sparring o combate es esfuerzo máximo: suma +${ROUND_XP} XP aparte de los minutos. Los minutos son los de toda la sesión, con el físico incluido.</small></div>` : ''}
     ${!isAct && r && r.clase ? `<div class="qsec"><span class="label">Una clase suele ser así (aprox.)</span><ul class="clase-plan">${r.clase.plan.map(b => `<li><span>${esc(b[0])}</span><b class="num">~${b[1]} min</b></li>`).join('')}</ul><small class="hint">Cada clase es distinta: con poner cuánto has estado basta.</small></div>`
       : `<div class="qsec"><span class="label">${isAct ? 'Ejercicios y series' : 'Ejercicios de ' + esc(r ? r.name : '')}</span>
       ${!isAct && r ? r.exercises.map(x => exBlock(x, x.id, false)).join('') : ''}${extras}${add}</div>`}
@@ -3925,6 +3931,7 @@ const actions = {
   },
   qAct: el => { ui.qlog.activity = el.dataset.k; render(); },
   qInt: el => { ui.qlog.int = el.dataset.k; render(); },
+  qRounds: el => { const q = ui.qlog; q.rounds = Math.max(0, Math.min(12, (q.rounds || 0) + (+el.dataset.d))); render(); },
   qMins: el => { const q = ui.qlog; q.mins = String(Math.max(0, (parseInt(q.mins, 10) || 0) + (+el.dataset.d))); render(); },
   qSkip: el => { const q = ui.qlog; q.skip[el.dataset.k] = !q.skip[el.dataset.k]; render(); },
   qSet: el => {
@@ -3966,7 +3973,7 @@ const actions = {
       });
       if (!Object.keys(ex).length && !mins) { sum = false; return; }
       const name = r ? r.name : activity;
-      s.sessions.push({ id: uid(), d: day, routine: r ? r.id : null, rname: name, ex, mins, note: (q.note || '').trim(), activity: r ? (r.clase ? r.clase.act : null) : activity, int: qInt(q) });
+      s.sessions.push({ id: uid(), d: day, routine: r ? r.id : null, rname: name, ex, mins, note: (q.note || '').trim(), activity: r ? (r.clase ? r.clase.act : null) : activity, int: qInt(q), ...(q.rounds ? { rounds: Math.min(12, q.rounds) } : {}) });
       s.sessions.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
       if (!s.train.includes(day)) { s.train.push(day); s.train.sort(); }
       sum = { name, secs: mins * 60, sets: Object.values(ex).reduce((a, l) => a + l.length, 0), volume: Object.values(ex).flat().reduce((a, st) => a + (st.kg || 0) * (st.r || 0), 0) };
@@ -3976,7 +3983,8 @@ const actions = {
     sum.records = 0; sum.xp = Math.max(0, totalXP() - xp0);
     showWorkoutSummary(sum);
     const note = (q.note || '').trim();
-    postFeed('workout', r && r.clase ? `ha hecho ${mins} min de ${r.name.toLowerCase()}${note ? ` · ${note}` : ''}` : r ? `ha entrenado ${r.name}${mins ? ` · ${mins} min` : ''} · ${sum.sets} ${sum.sets === 1 ? 'serie' : 'series'}` : `ha hecho ${mins ? mins + ' min de ' : ''}${activity.toLowerCase()}${note ? ` · ${note}` : ''}`);
+    const rd = q.rounds ? ` · ${q.rounds} ${q.rounds === 1 ? 'round' : 'rounds'} de sparring` : '';
+    postFeed('workout', r && r.clase ? `ha hecho ${mins} min de ${r.name.toLowerCase()}${rd}${note ? ` · ${note}` : ''}` : r ? `ha entrenado ${r.name}${mins ? ` · ${mins} min` : ''} · ${sum.sets} ${sum.sets === 1 ? 'serie' : 'series'}` : `ha hecho ${mins ? mins + ' min de ' : ''}${activity.toLowerCase()}${note ? ` · ${note}` : ''}`);
   },
   openStats: el => { ui.exStats = el.dataset.id; render(); },
   closeStats: () => { const sh = document.querySelector('.sheet'); if (sh) { sh.classList.add('out'); document.querySelector('.sheet-bg').classList.add('out'); setTimeout(() => { ui.exStats = null; render(); }, 220); } else { ui.exStats = null; render(); } },
