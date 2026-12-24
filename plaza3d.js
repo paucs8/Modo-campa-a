@@ -25,6 +25,32 @@ function blobTex() {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
 }
 // Cara delantera de cada cajón del podio: número grande, la XP y, en el primero, unas ramas de laurel
+function signTex(n, xp, laurel) {
+  const W = 320, H = 180, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  rr(4, 6, W - 8, H - 10, 26); g.fillStyle = 'rgba(30,18,10,.35)'; g.fill();               // sombra
+  rr(2, 0, W - 4, H - 12, 26); g.fillStyle = '#7A5236'; g.fill();                           // marco de madera
+  g.strokeStyle = 'rgba(255,220,170,.35)'; g.lineWidth = 3; g.stroke();
+  rr(16, 13, W - 32, H - 38, 16); g.fillStyle = '#FBEFD8'; g.fill();                        // tablilla clara
+  for (const [x, y] of [[26, 22], [W - 26, 22], [26, H - 34], [W - 26, H - 34]]) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fillStyle = '#5B3B26'; g.fill(); }   // clavos
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#3A2414';
+  if (laurel) {
+    g.fillStyle = '#C79A2E';
+    for (const side of [-1, 1]) for (let k = 0; k < 5; k++) { const x = 160 + side * (62 + k * 2), y = 112 - k * 15; g.save(); g.translate(x, y); g.rotate(side * (0.9 - k * 0.12)); g.beginPath(); g.ellipse(0, 0, 11, 5, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+    g.fillStyle = '#3A2414';
+  }
+  g.font = '900 96px Urbanist, system-ui, sans-serif'; g.fillText(n, 160, 104);
+  g.font = '800 30px Urbanist, system-ui, sans-serif'; g.fillStyle = '#6B4A30'; g.fillText(xp, 160, 140);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+// Cajón con las esquinas redondeadas
+function roundBlock(w, h, d, r) {
+  const sh = new THREE.Shape(), x = -w / 2, y = 0;
+  sh.moveTo(x + r, y); sh.lineTo(x + w - r, y); sh.lineTo(x + w, y); sh.lineTo(x + w, y + h - r); sh.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  sh.lineTo(x + r, y + h); sh.quadraticCurveTo(x, y + h, x, y + h - r); sh.lineTo(x, y);
+  const gm = new THREE.ExtrudeGeometry(sh, { depth: d - 0.12, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 3, curveSegments: 6 });
+  gm.translate(0, 0, -(d - 0.12) / 2); return gm;
+}
 function labelTex(n, xp, bg, laurel) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 200;
   const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 256, 200);
@@ -108,7 +134,7 @@ export function mountPlaza(host, opts = {}) {
   scene.background = gradientTex(COL.skyTop, COL.skyBot);
   scene.fog = new THREE.Fog(COL.fog, 24, 48);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
-  const target = new THREE.Vector3(0, 2.7, -0.6);
+  const target = new THREE.Vector3(0, 2.55, -0.6);
 
   scene.add(new THREE.HemisphereLight('#D9C8FF', '#2E4A3C', 1.35));
   const sun = new THREE.DirectionalLight('#FFD2BE', 2.1);
@@ -147,11 +173,21 @@ export function mountPlaza(host, opts = {}) {
   }
 
   // Podio: oro en el centro, plata a la izquierda y bronce a la derecha
-  const PODIUM = [{ x: 0, h: 1.25, c: COL.gold }, { x: -1.42, h: 0.85, c: COL.silver }, { x: 1.42, h: 0.62, c: COL.bronze }];
+  const PODIUM = [{ x: 0, h: 1.35, c: COL.gold }, { x: -1.45, h: 0.95, c: COL.silver }, { x: 1.45, h: 0.75, c: COL.bronze }];
+  const SIGN_W = 1.12, SIGN_H = SIGN_W * 180 / 320;
   const podium = PODIUM.map((p, i) => {
-    const side = std(p.c, { roughness: 0.6, emissive: p.c, emissiveIntensity: 0.28 });
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1.4, p.h, 1.15), [side, side, std(p.c, { roughness: 0.6 }), side, new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.8, emissive: '#ffffff', emissiveIntensity: 0.32 }), side]);
-    m.position.set(p.x, FLOOR + p.h / 2, 0); m.castShadow = m.receiveShadow = true; scene.add(m);
+    const m = new THREE.Group();
+    const body = new THREE.Mesh(roundBlock(1.32, p.h - 0.08, 1.1, 0.12), std(p.c, { roughness: 0.55, emissive: p.c, emissiveIntensity: 0.18 }));
+    body.castShadow = body.receiveShadow = true; m.add(body);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.1, 1.24), std(new THREE.Color(p.c).offsetHSL(0, 0, 0.1), { roughness: 0.5 }));
+    trim.position.y = p.h - 0.03; trim.castShadow = true; m.add(trim);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.08, 1.2), std(new THREE.Color(p.c).offsetHSL(0, 0, -0.12)));
+    plinth.position.y = 0.04; m.add(plinth);
+    // cartel de madera clavado delante (siempre con la misma forma, para que no se deforme el texto)
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(SIGN_W, SIGN_H), new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.9, emissive: '#ffffff', emissiveIntensity: 0.45 }));
+    sign.position.set(0, Math.max(SIGN_H / 2 + 0.1, p.h - 0.1 - SIGN_H / 2 - 0.06), 0.62); m.add(sign);
+    m.userData.sign = sign;
+    m.position.set(p.x, FLOOR, 0); scene.add(m);
     m.userData.i = i; return m;
   });
   const base = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.14, 1.6), std(COL.stone)); base.position.set(0, FLOOR + 0.02, 0.05); base.receiveShadow = true; scene.add(base);
@@ -161,8 +197,8 @@ export function mountPlaza(host, opts = {}) {
   let rows = [];
 
   function setFace(i, xp) {
-    const m = podium[i]; const old = m.material[4].map;
-    m.material[4].map = labelTex(String(i + 1), xp, PODIUM[i].c, i === 0); m.material[4].emissiveMap = m.material[4].map; m.material[4].map.colorSpace = THREE.SRGBColorSpace; m.material[4].needsUpdate = true;
+    const mat = podium[i].userData.sign.material, old = mat.map;
+    mat.map = signTex(String(i + 1), xp, i === 0); mat.emissiveMap = mat.map; mat.needsUpdate = true;
     if (old) old.dispose();
   }
   // Los demás esperan alrededor del podio, cada uno en su sitio
@@ -226,9 +262,9 @@ export function mountPlaza(host, opts = {}) {
     const r = host.getBoundingClientRect(); if (!r.width) return;
     w = r.width; h = r.height; renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w / h < 0.8 ? 44 : 30;   // en vertical (móvil) hace falta más ángulo para que quepan todos
-    const far = w / h < 0.8 ? 15.5 : w < 420 ? 18 : 15.5;   // en el móvil, un poco más lejos para que quepa todo
-    camera.position.set(0, far * 0.36, far); camera.lookAt(target); camera.updateProjectionMatrix();
+    camera.fov = w / h < 0.8 ? 33 : 28;   // en vertical (móvil) hace falta más ángulo para que quepan todos
+    const far = w / h < 0.8 ? 17.5 : w < 420 ? 17.5 : 15.5;   // en el móvil, un poco más lejos para que quepa todo
+    camera.position.set(0, far * 0.3, far); camera.lookAt(target); camera.updateProjectionMatrix();
   }
   const fpos = flag.geometry.attributes.position, fx0 = Float32Array.from(fpos.array);
   function step(dt) {
