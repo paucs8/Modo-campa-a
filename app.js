@@ -3259,12 +3259,14 @@ function reuseImages(root, m) {
     n.replaceWith(o);
   });
 }
+const lastPaint = { app: '', nav: '' };
 function render() {
   const campaign = S.campaigns.find(c => c.id === ui.view);
   if (!campaign && !['shop', 'ranking', 'profile', 'player', 'ideas'].includes(ui.view) && !S.routines.some(r => 'rt:' + r.id === ui.view)) ui.view = 'home';
   const y = scroller().scrollTop;
   const nav = document.getElementById('nav');
   if (!S.onboarded) {
+    lastPaint.app = lastPaint.nav = '';
     document.getElementById('app').innerHTML = viewAccount() + viewOnboarding();
     nav.hidden = true;
     return;
@@ -3272,14 +3274,21 @@ function render() {
   nav.hidden = false;
   const appEl = document.getElementById('app'), oldImgs = keepImages(appEl);
   const main = campaign ? viewCampaign(campaign) : ui.view === 'shop' ? viewShop() : ui.view === 'ranking' ? viewRanking() : ui.view === 'profile' ? viewProfile() : ui.view === 'player' ? viewPlayer() : ui.view === 'ideas' ? viewIdeas() : ui.view.startsWith('rt:') && S.routines.some(r => 'rt:' + r.id === ui.view) ? viewRoutinePage(S.routines.find(r => 'rt:' + r.id === ui.view)) : viewHome();
-  document.getElementById('app').innerHTML = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.qmark ? viewQuickMark() : '') + viewCoopSheet() + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
+  const htmlApp = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.qmark ? viewQuickMark() : '') + viewCoopSheet() + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
     + `<datalist id="ex-list">${COMMON_EXERCISES.map(n => `<option value="${n}">`).join('')}</datalist>`;
-  nav.innerHTML = viewNav();
-  reuseImages(appEl, oldImgs);
-  enhance();
-  dressAvatars();
+  const htmlNav = viewNav();
+  // Si no ha cambiado nada visible, no se toca la pantalla: al entrar llegan muchos datos seguidos
+  // (nube, muro, ranking, duelos…) y cada repintado reiniciaba las animaciones y se veía un parpadeo.
+  const changed = htmlApp !== lastPaint.app;
+  if (changed) { appEl.innerHTML = htmlApp; lastPaint.app = htmlApp; }
+  if (htmlNav !== lastPaint.nav) { nav.innerHTML = htmlNav; lastPaint.nav = htmlNav; }
+  if (changed) {
+    reuseImages(appEl, oldImgs);
+    enhance();
+    dressAvatars();
+  }
   syncPlaza3d();
-  scroller().scrollTop = y;
+  if (changed) scroller().scrollTop = y;
 }
 
 // ---------- Detalles visuales tras pintar: paneles plegables, animaciones de entrada y de "hecho" ----------

@@ -1733,3 +1733,11 @@ html[data-tone="aventura"] .rank-hero::before,html[data-tone="aventura"] .rank-h
 .stp.rounds{max-width:240px;display:flex;align-items:center;gap:8px}
 .stp.rounds b{flex:1;text-align:right;font-size:20px}
 .stp.rounds .stp-u{flex:1}
+/* Movimientos suaves (los de pasos eran del pixel art y en los personajes ilustrados parecían tirones) */
+@keyframes bobs{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes hops{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.char.mood-happy,.char.mood-proud,.node-me.mood-happy,.node-me.mood-proud,.node-me.mood-idle,.pl.m-happy .pl-img{animation:bobs 2.6s ease-in-out infinite}
+.char.mood-fire,.node-me.mood-fire{animation:bobs 1.6s ease-in-out infinite}
+.pl.m-fire .pl-img,.player-char.m-fire img{animation:hops 1.4s ease-in-out infinite}
+.chest.ready img{animation:wiggle 1.6s ease-in-out infinite}
+.boss.weak img,.node-boss.weak{animation:shake .9s ease-in-out infinite alternate}
