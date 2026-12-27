@@ -32,6 +32,8 @@ const ICONS = {
   case: svg('<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5h6v2M3 13h18"/>'),
   code: svg('<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>'),
   heart: svg('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+  key: svg('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>'),
+  box: svg('<path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8M12 12v8"/>'),
   house: svg('<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>'),
   camera: svg('<rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/>'),
 };
@@ -230,7 +232,7 @@ const TEMPLATES = [
     level('Constancia', [count('Semanas ahorrando algo', 60, 4), mission('Quitar una suscripción que no uso', 30), auto('Llegar al 25% del objetivo', 50, 'save', { pct: 0.25 })]),
     level('Media partida', [auto('Llegar al 50% del objetivo', 80, 'save', { pct: 0.5 }), count('Días sin compras por impulso', 60, 30)]),
     level('Jefe final', [auto('Llegar al objetivo', 200, 'save', { pct: 1 }), mission('Darme un capricho pequeño por conseguirlo', 30)]) ] },
-  { key: 'casa', emoji: '🏠', name: 'Comprar una casa', sub: 'Ahorrar la entrada, las ayudas y encontrarla', icon: 'house', color: 'orange', bank: true, levels: () => [
+  { key: 'casa', emoji: '🏠', name: 'Comprar una casa', sub: 'Ahorrar la entrada, las ayudas y encontrarla', icon: 'key', color: 'orange', bank: true, levels: () => [
     level('Plan', [mission('Decidir zona y presupuesto máximo', 30), mission('Simular la hipoteca en un banco', 30), auto('Poner en la hucha cuánto hay que ahorrar', 15, 'savegoal')]),
     level('Ahorro', [auto('Llegar al 25% del ahorro', 60, 'save', { pct: 0.25 }), count('Meses ahorrando algo', 60, 6), mission('Comprobar si cumplimos para el aval ICO (edad, ingresos, primera vivienda)', 30)]),
     level('Búsqueda', [auto('Llegar al 50% del ahorro', 60, 'save', { pct: 0.5 }), count('Pisos visitados', 60, 10), mission('Pedir la hipoteca (con aval ICO si cumplimos)', 60)]),
@@ -250,7 +252,7 @@ const TEMPLATES = [
     level('Arranque', [count('Sesiones de trabajo de 1 hora', 80, 10), mission('Primera versión que se pueda enseñar', 60)]),
     level('Opiniones', [count('Personas que lo han probado o visto', 60, 5), mission('Aplicar los cambios importantes', 30)]),
     level('Jefe final', [mission('Lanzarlo', 150), mission('Celebrarlo', 15)]) ] },
-  { key: 'orden', emoji: '🧹', name: 'Casa en orden', sub: 'Menos trastos y un sitio para cada cosa', icon: 'house', color: 'lime', levels: () => [
+  { key: 'orden', emoji: '🧹', name: 'Casa en orden', sub: 'Menos trastos y un sitio para cada cosa', icon: 'box', color: 'lime', levels: () => [
     level('Arranque', [mission('Vaciar y ordenar un cajón', 15), mission('Llenar una bolsa de cosas para tirar o donar', 30)]),
     level('Zonas', [mission('Armario ordenado', 30), mission('Cocina ordenada', 30), mission('Escritorio despejado', 30)]),
     level('Rutina', [count('Días con 10 minutos de orden', 60, 14), mission('Vender o regalar algo que no uso', 30)]),
@@ -332,11 +334,11 @@ const TEMPLATE_GOALS = {
       level('Escenario', [mission('Bailar una coreo entera delante de alguien', 60), mission('Aprender una combinación nueva fuera de clase', 40)]),
       level('Jefe final', [count('Coreos nuevas aprendidas enteras', 200, 7), mission('Grabar una coreo entera sin parar', 60)])] },
     { key: 'tecnica2', label: '🩰 Técnica y preparación', sub: 'Giros, control, flexibilidad y expresión, entrenando en casa', levels: () => [
-      level('Base en casa', [count('Días de flexibilidad en casa (15 min)', 40, 7), count('Días de relevés (3 series de 20)', 40, 7), count('Días de abdominales y core', 40, 7), count('Días de equilibrio (relevé y passé en una pierna)', 40, 7),
+      level('Base en casa', [count('Días de flexibilidad en casa (15 min)', 40, 7), count('Días de abdominales y core', 40, 7), count('Días de equilibrio (relevé y passé en una pierna)', 40, 7),
         count('Ratos practicando caras y expresión frente al espejo', 30, 5), mission('Grabarme bailando con tacones y apuntar 3 cosas a mejorar', 20)]),
-      level('Control', [count('Sesiones de flexibilidad activa (patadas y extensiones)', 60, 12), count('Días de preparación física de baile en casa (30 min)', 60, 12), mission('Aguantar 30 s en relevé sobre una pierna sin apoyarme', 50),
-        mission('Giro simple de salsa con tacones: 10 seguidos sin perder el eje', 50), mission('Bailar un trozo de coreo cuidando la cara y la mirada en el espejo', 40)]),
-      level('Giros', [mission('Doble giro de salsa con tacones, cayendo a tiempo', 70), mission('Pirueta doble de jazz limpia', 70), mission('8 chaînés seguidos sin marearme', 50),
+      level('Control', [count('Sesiones de flexibilidad activa (patadas y extensiones)', 60, 12), count('Días de preparación física de baile en casa (30 min)', 60, 12), mission('Aguantar 15 s en relevé con cada pierna sin apoyarme', 50),
+        mission('Giro simple de salsa con tacones: 5 seguidos sin perder el eje', 50), mission('Bailar un trozo de coreo cuidando la cara y la mirada en el espejo', 40)]),
+      level('Giros', [mission('Doble giro de salsa con tacones, cayendo a tiempo', 70), mission('Pirueta doble de jazz limpia', 70), mission('5 chaînés seguidos sin marearme', 50),
         count('Días de relevés en una pierna (3×15 cada pierna)', 60, 15), mission('Passé en relevé aguantando 10 s con cada pierna', 50), mission('Shines de salsa a tempo rápido sin perder el tiempo', 50)]),
       level('Nivel avanzado', [mission('Triple giro de salsa con tacones sin desplazarme', 90), mission('Grand jeté con las piernas estiradas', 70), mission('Bajar 10 cm más en el spagat que al empezar', 70),
         count('Días de saltos y potencia (pliés y sautés)', 80, 20)]),
@@ -4307,7 +4309,28 @@ const baileV3 = () => {
     c.baileV3 = true;
   }), { reward: false });
 };
-const baileFix = () => { baileV2(); baileV3(); };
+// Tercera: en el nivel 1 salen las misiones que hizo de verdad, y los cambios de dificultad pedidos
+const BAILE_RENAME = { 'Giro simple de salsa con tacones: 10 seguidos sin perder el eje': 'Giro simple de salsa con tacones: 5 seguidos sin perder el eje', '8 chaînés seguidos sin marearme': '5 chaînés seguidos sin marearme', 'Aguantar 30 s en relevé sobre una pierna sin apoyarme': 'Aguantar 15 s en relevé con cada pierna sin apoyarme' };
+const baileV4 = () => {
+  const list = S.onboarded ? S.campaigns.filter(c => c.tpl === 'baile' && c.goal === 'tecnica2' && !c.baileV4) : [];
+  if (!list.length) return;
+  update(() => list.forEach(c => {
+    c.levels.forEach(l => l.missions.forEach(m => { if (BAILE_RENAME[m.name]) m.name = BAILE_RENAME[m.name]; }));
+    const l0 = c.levels[0], gone = l0.missions.filter(m => m.name === 'Días de relevés (3 series de 20)');
+    l0.missions = l0.missions.filter(m => !gone.includes(m));
+    gone.filter(m => missionXP(m) > 0).forEach(m => { c.kept = [...(c.kept || []), m]; });
+    const did = (c.kept || []).filter(isDone);
+    if (did.length && l0.missions.some(m => m.carried)) {
+      l0.missions = [...did, ...l0.missions.filter(m => !m.carried && missionXP(m) > 0)];
+      c.kept = c.kept.filter(m => !did.includes(m));
+      if (!c.kept.length) delete c.kept;
+      l0.name = 'Base';
+    }
+    c.structAt = Date.now(); c.baileV4 = true;
+  }), { reward: false });
+};
+const iconFix = () => { if (S.onboarded && S.campaigns.some(c => (c.tpl === 'casa' || c.tpl === 'orden') && c.icon === 'house')) update(s => s.campaigns.forEach(c => { if (c.icon === 'house') { if (c.tpl === 'casa') c.icon = 'key'; if (c.tpl === 'orden') c.icon = 'box'; } }), { reward: false }); };
+const baileFix = () => { baileV2(); baileV3(); baileV4(); iconFix(); };
 setTimeout(baileFix, 1500); setTimeout(baileFix, 8000);   // la segunda, por si llegan después los datos de la nube
 // Solo para las pruebas automáticas (tests/full.mjs abre la app con ?prueba)
 if (/[?&]prueba\b/.test(location.search)) window.__app = { get S() { return S; }, ui, cloud, update, render, actions, persist, totalXP, weekXP, progress, isDone, missionXP,
