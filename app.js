@@ -334,12 +334,12 @@ const TEMPLATE_GOALS = {
     { key: 'tecnica2', label: '🩰 Técnica y preparación', sub: 'Giros, control, flexibilidad y expresión, entrenando en casa', levels: () => [
       level('Base en casa', [count('Días de flexibilidad en casa (15 min)', 40, 7), count('Días de relevés (3 series de 20)', 40, 7), count('Días de abdominales y core', 40, 7), count('Días de equilibrio (relevé y passé en una pierna)', 40, 7),
         count('Ratos practicando caras y expresión frente al espejo', 30, 5), mission('Grabarme bailando con tacones y apuntar 3 cosas a mejorar', 20)]),
-      level('Control', [count('Días de flexibilidad', 60, 20), count('Días de preparación física de baile en casa (30 min)', 60, 12), mission('Aguantar 30 s en relevé sobre una pierna sin apoyarme', 50),
-        mission('Giro simple de salsa con tacones: 10 seguidos sin perder el eje', 50), count('Ratos de expresión frente al espejo', 40, 12)]),
+      level('Control', [count('Sesiones de flexibilidad activa (patadas y extensiones)', 60, 12), count('Días de preparación física de baile en casa (30 min)', 60, 12), mission('Aguantar 30 s en relevé sobre una pierna sin apoyarme', 50),
+        mission('Giro simple de salsa con tacones: 10 seguidos sin perder el eje', 50), mission('Bailar un trozo de coreo cuidando la cara y la mirada en el espejo', 40)]),
       level('Giros', [mission('Doble giro de salsa con tacones, cayendo a tiempo', 70), mission('Pirueta doble de jazz limpia', 70), mission('8 chaînés seguidos sin marearme', 50),
-        count('Días de relevés y tobillos', 60, 30), count('Días de equilibrio', 60, 20), mission('Shines de salsa a tempo rápido sin perder el tiempo', 50)]),
+        count('Días de relevés en una pierna (3×15 cada pierna)', 60, 15), mission('Passé en relevé aguantando 10 s con cada pierna', 50), mission('Shines de salsa a tempo rápido sin perder el tiempo', 50)]),
       level('Nivel avanzado', [mission('Triple giro de salsa con tacones sin desplazarme', 90), mission('Grand jeté con las piernas estiradas', 70), mission('Bajar 10 cm más en el spagat que al empezar', 70),
-        count('Días de preparación física de baile', 80, 40)]),
+        count('Días de saltos y potencia (pliés y sautés)', 80, 20)]),
       level('Jefe final', [mission('Coreo de jazz entera con tacones, grabada sin fallos y con expresión', 150), mission('Improvisar una salsa entera con styling y shines', 120), mission('Spagat completo', 120)])] },
   ],
   idioma: [
@@ -611,7 +611,7 @@ const isDone = m => progress(m) >= 1;
 const unitXP = m => m.unit || Math.max(1, Math.round(m.xp / Math.max(1, m.target || 1)));
 const unitAt = (m, d) => (m.unitNew && d >= m.unitNew.from ? m.unitNew.unit : unitXP(m));
 function missionXP(m) {
-  if (m.linked) return 0;   // la XP ya la dio el entreno
+  if (m.linked || m.carried) return 0;   // linked: la XP ya la dio el entreno · carried: ya contada antes de cambiar de objetivo
   if (m.type !== 'count') return isDone(m) ? m.xp : 0;
   const n = Math.min(m.count || 0, m.target);
   if (!m.unitNew) return n * unitXP(m);
@@ -4297,7 +4297,18 @@ const baileV2 = () => {
   update(() => list.forEach(c => { applyGoal(c, goalOf('baile', 'tecnica2')); c.baileV2 = true; }), { reward: false });
   toast('🩰 Tu campaña de Baile ahora va de técnica: giros, equilibrio, flexibilidad y expresión. Lo que llevabas hecho se queda');
 };
-setTimeout(baileV2, 1500); setTimeout(baileV2, 8000);   // la segunda, por si llegan después los datos de la nube
+// Arreglo: quien ya llevaba progreso no vuelve a empezar de cero (el primer nivel queda hecho) y fuera repetidas
+const baileV3 = () => {
+  const list = S.onboarded ? S.campaigns.filter(c => c.tpl === 'baile' && c.goal === 'tecnica2' && !c.baileV3) : [];
+  if (!list.length) return;
+  update(() => list.forEach(c => {
+    applyGoal(c, goalOf('baile', 'tecnica2'));
+    if (c.kept && c.kept.some(m => missionXP(m) > 0)) c.levels[0].missions.forEach(m => { if (!isDone(m)) { if (m.type === 'count') m.count = m.target; m.done = true; m.doneAt = Date.now(); m.carried = true; } });
+    c.baileV3 = true;
+  }), { reward: false });
+};
+const baileFix = () => { baileV2(); baileV3(); };
+setTimeout(baileFix, 1500); setTimeout(baileFix, 8000);   // la segunda, por si llegan después los datos de la nube
 // Solo para las pruebas automáticas (tests/full.mjs abre la app con ?prueba)
 if (/[?&]prueba\b/.test(location.search)) window.__app = { get S() { return S; }, ui, cloud, update, render, actions, persist, totalXP, weekXP, progress, isDone, missionXP,
   bossFinite, bossStage, bossArt, boss, TEMPLATES, TEMPLATE_GOALS, fromTemplate, goalOf, applyGoal, bankTotal, wearing, loadShared, sharedPayload, mergeShared, levelsAll, COUNTERS };
