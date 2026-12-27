@@ -324,18 +324,23 @@ const TEMPLATE_GOALS = {
     { key: 'crear', label: '✨ Crear mi coreo', sub: 'Llegar a montar y grabar una coreo propia', levels: () => [
       level('Base', [danceAuto(40, 5), count('Días practicando técnica en casa', 50, 5), mission('Grabarme bailando para verme', 20)]),
       level('Coreos', [count('Coreos aprendidas enteras', 80, 3), danceAuto(80, 20)]),
-      level('Escenario', [mission('Bailar delante de alguien', 60), mission('Probar una clase de otro estilo', 40)]),
+      level('Escenario', [mission('Bailar delante de alguien', 60), mission('Aprender una combinación nueva fuera de clase', 40)]),
       level('Jefe final', [mission('Crear y grabar una coreo propia', 200)])] },
     { key: 'coreos', label: '🎵 Aprender coreos', sub: 'Sacar coreos enteras y bailarlas', levels: () => [
       level('Base', [danceAuto(40, 5), count('Días estirando después de bailar', 30, 5), mission('Grabarme bailando para verme', 20)]),
       level('Coreos', [count('Coreos aprendidas enteras', 80, 3), danceAuto(80, 20)]),
-      level('Escenario', [mission('Bailar una coreo entera delante de alguien', 60), mission('Probar una clase de otro estilo', 40)]),
+      level('Escenario', [mission('Bailar una coreo entera delante de alguien', 60), mission('Aprender una combinación nueva fuera de clase', 40)]),
       level('Jefe final', [count('Coreos nuevas aprendidas enteras', 200, 7), mission('Grabar una coreo entera sin parar', 60)])] },
-    { key: 'tecnica', label: '📈 Mejorar en clase', sub: 'Ir a clase con constancia y notar que bailas mejor', levels: () => [
-      level('Base', [danceAuto(40, 5), count('Días estirando después de bailar', 30, 5), mission('Grabarme bailando para verme', 20)]),
-      level('Constancia', [danceAuto(60, 20), mission('Probar una clase de otro estilo', 40), count('Días practicando técnica en casa', 50, 5)]),
-      level('Nivel', [danceAuto(80, 40), mission('Grabarme otra vez y compararlo con el primer vídeo', 40), mission('Bailar delante de alguien', 60)]),
-      level('Jefe final', [mission('Pasar a un nivel o grupo más avanzado', 200), danceAuto(100, 60)])] },
+    { key: 'tecnica2', label: '🩰 Técnica y preparación', sub: 'Giros, control, flexibilidad y expresión, entrenando en casa', levels: () => [
+      level('Base en casa', [count('Días de flexibilidad en casa (15 min)', 40, 7), count('Días de relevés (3 series de 20)', 40, 7), count('Días de abdominales y core', 40, 7), count('Días de equilibrio (relevé y passé en una pierna)', 40, 7),
+        count('Ratos practicando caras y expresión frente al espejo', 30, 5), mission('Grabarme bailando con tacones y apuntar 3 cosas a mejorar', 20)]),
+      level('Control', [count('Días de flexibilidad', 60, 20), count('Días de preparación física de baile en casa (30 min)', 60, 12), mission('Aguantar 30 s en relevé sobre una pierna sin apoyarme', 50),
+        mission('Giro simple de salsa con tacones: 10 seguidos sin perder el eje', 50), count('Ratos de expresión frente al espejo', 40, 12)]),
+      level('Giros', [mission('Doble giro de salsa con tacones, cayendo a tiempo', 70), mission('Pirueta doble de jazz limpia', 70), mission('8 chaînés seguidos sin marearme', 50),
+        count('Días de relevés y tobillos', 60, 30), count('Días de equilibrio', 60, 20), mission('Shines de salsa a tempo rápido sin perder el tiempo', 50)]),
+      level('Nivel avanzado', [mission('Triple giro de salsa con tacones sin desplazarme', 90), mission('Grand jeté con las piernas estiradas', 70), mission('Bajar 10 cm más en el spagat que al empezar', 70),
+        count('Días de preparación física de baile', 80, 40)]),
+      level('Jefe final', [mission('Coreo de jazz entera con tacones, grabada sin fallos y con expresión', 150), mission('Improvisar una salsa entera con styling y shines', 120), mission('Spagat completo', 120)])] },
   ],
   idioma: [
     { key: 'hablar', label: '💬 Hablarlo mejor', sub: 'Soltarme y perder la vergüenza', levels: () => [
@@ -4285,6 +4290,14 @@ document.addEventListener('keydown', ev => {
 
 render();
 document.body.classList.add('ready');
+// Baile: el objetivo de técnica sustituye a los de clases y actuaciones (una vez; luego se puede cambiar en Editar)
+const baileV2 = () => {
+  const list = S.onboarded ? S.campaigns.filter(c => c.tpl === 'baile' && !c.baileV2) : [];
+  if (!list.length) return;
+  update(() => list.forEach(c => { applyGoal(c, goalOf('baile', 'tecnica2')); c.baileV2 = true; }), { reward: false });
+  toast('🩰 Tu campaña de Baile ahora va de técnica: giros, equilibrio, flexibilidad y expresión. Lo que llevabas hecho se queda');
+};
+setTimeout(baileV2, 1500); setTimeout(baileV2, 8000);   // la segunda, por si llegan después los datos de la nube
 // Solo para las pruebas automáticas (tests/full.mjs abre la app con ?prueba)
 if (/[?&]prueba\b/.test(location.search)) window.__app = { get S() { return S; }, ui, cloud, update, render, actions, persist, totalXP, weekXP, progress, isDone, missionXP,
   bossFinite, bossStage, bossArt, boss, TEMPLATES, TEMPLATE_GOALS, fromTemplate, goalOf, applyGoal, bankTotal, wearing, loadShared, sharedPayload, mergeShared, levelsAll, COUNTERS };
