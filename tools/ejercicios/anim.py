@@ -84,9 +84,12 @@ def build(frames, props, kw, muscles, track, n=12, size=400):
         c.alpha_composite(im); c = c.crop(crop); c.thumbnail((size, size), Image.LANCZOS); out.append(c)
     anim = out[:-1]; step0, step1 = out[0], out[-1]
     return anim, step0, step1, len(ts)
-def save_anim(anim, nt, path, hold=650, dt=55):
+def save_anim(anim, nt, path, hold=650, dt=55, oneway=False):
     if nt == 0:
         anim[0].save(path, 'WEBP', quality=88, method=6); return
-    seq = anim + anim[-2:0:-1]
-    dur = [hold] + [dt]*nt + [hold] + [dt]*(nt)
+    if oneway:  # negativas: baja lento y vuelve arriba de golpe
+        seq = anim; dur = [hold] + [dt*2.6]*nt + [hold*1.4]
+    else:
+        seq = anim + anim[-2:0:-1]
+        dur = [hold] + [dt]*nt + [hold] + [dt]*(nt)
     seq[0].save(path, 'WEBP', save_all=True, append_images=seq[1:], duration=dur, loop=0, quality=82, method=6, minimize_size=True)

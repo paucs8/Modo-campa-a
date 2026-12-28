@@ -53,3 +53,14 @@ M = {
 }
 SUP = {'crunches', 'flat-bench-lying-leg-raise', 'barbell-hip-thrust', 'barbell-glute-bridge', 'single-leg-glute-bridge',
        'barbell-bench-press-medium-grip', 'barbell-incline-bench-press-medium-grip', 'dragon-flag', 'hollow-hold', 'front-lever'}
+M.update({
+ 'diamond-push-up': (['triceps', 'chest'], 'Tríceps y pecho', 'sho'),
+ 'archer-push-up': (['chest', 'triceps'], 'Pecho y tríceps (un brazo cada vez)', 'hip'),
+ 'chin-up': (['biceps', 'back'], 'Bíceps y espalda', 'head'),
+ 'dead-hang': (['forearm', 'back'], 'Agarre y espalda', None),
+ 'chair-dips': (['triceps'], 'Tríceps', 'hip'),
+ 'pistol-squat-assisted': (['quads', 'glutes'], 'Cuádriceps y glúteos', 'hip'),
+ 'muscle-up-negative': (['back', 'chest', 'triceps'], 'Espalda, pecho y tríceps (bajando lento)', 'head'),
+ 'dragon-flag-negative': (['abs'], 'Abdomen (bajando lento)', 'ntoe'),
+ 'wall-handstand': (['shoulders'], 'Hombros', 'ntoe'),
+})

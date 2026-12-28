@@ -183,3 +183,28 @@ def pike(down):
     return fit(p, 'nwri', (0, -0.16), 'nank', -0.25, keys=PK, lo=-40, hi=40)
 ex('pike-push-up', [pike(False), pike(True)])
 ex('handstand', [stand(a=(-92, -90), hd=-90), B((0, -6.65), 90, neck=90, nh=(0.15, -0.16), fh=(0.1, -0.16), l=(-90, -90), ft=-90, hd=0)])
+# ================= VARIANTES (cada ejercicio con su dibujo) =================
+ex('diamond-push-up', [plank(dict(a=(106, 104))), plank(dict(a=(176, 58)), tilt=-4, legs=(176, 177))])
+# arqueras: vista desde arriba (cabeza arriba, manos abiertas en el suelo)
+def topv(hip, nh, fh, ebn=1, ebf=-1):
+    p, h = B(hip, -90, front=True, nh=nh, fh=fh, eb=ebn, ebf=ebf, ln=(88, 88), lf=(92, 92), ft=90)
+    return (p, h)
+def mat(cr, J): rect(cr, -4.4, -4.6, 4.4, 4.4, (0.86, 0.82, 0.76), 0.5)
+ex('archer-push-up', [topv((0, 0), (3.3, -2.45), (-3.3, -2.45), 1, -1), topv((-0.8, 0.05), (3.3, -2.45), (-3.3, -2.45), 1, -1)], {'back': [mat]}, ground=False)
+ex('chin-up', [hang(l=(95, 105), ft=20), B((0.05, BY+0.95+2.55), -86, nh=(0, BY+0.25), fh=(-0.05, BY+0.25), eb=1, hd=-90, l=(100, 118), ft=35)], {'back': [pullbar(0, BY)]})
+ex('dead-hang', [hang(l=(93, 96), ft=15)] * 2, {'back': [pullbar(0, BY)]})
+def chair(cr, J):
+    line(cr, (-1.85, -1.6), (-1.85, -4.0), 0.2, PROP)
+    rect(cr, -2.0, -1.85, -0.25, -1.55, PROP)
+    line(cr, (-1.75, -1.6), (-1.75, 0), 0.16, PROP2); line(cr, (-0.45, -1.6), (-0.45, 0), 0.16, PROP2)
+ex('chair-dips', [B(bdh(-2.6), -95, nh=(-0.35, -1.95), fh=(-0.4, -1.95), eb=1, nf=(2.4, -0.15), ff=(2.3, -0.15), kb=-1),
+    B(bdh(-1.45), -95, nh=(-0.35, -1.95), fh=(-0.4, -1.95), eb=1, nf=(2.4, -0.15), ff=(2.3, -0.15), kb=-1)], {'back': [chair]})
+def pole(cr, J): line(cr, (2.3, -7.2), (2.3, 0), 0.2, PROP); rect(cr, 1.9, -0.25, 2.7, 0, PROP2, 0.05)
+_pa = stand(nh=(2.3, -5.2), hd=0, af=(10, 10))
+_pb = B((-1.0, -1.55), -48, nf=FN, lf=(-6, -6), fft=-40, nh=(2.3, -3.2), hd=0, af=(-6, -2))
+_pa[0].update(fth=30, fsh=40, fft=-40)
+ex('pistol-squat-assisted', [_pa, _pb], {'mid': [pole]})
+ex('muscle-up-negative', [E['muscle-up'][0][1], E['muscle-up'][0][0]], E['muscle-up'][1], oneway=True)
+ex('dragon-flag-negative', list(E['dragon-flag'][0]), E['dragon-flag'][1], oneway=True)
+ex('wall-handstand', [B((0.9, HY), -90, nf=(1.05, -0.15), ff=(0.85, -0.15), a=(-92, -90), hd=-90),
+    B((0, -6.65), 90, neck=90, nh=(0.15, -0.16), fh=(0.1, -0.16), l=(-96, -96), ft=-90, hd=0)], {'back': [wall(-0.95)]})
