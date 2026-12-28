@@ -139,5 +139,5 @@ def B(hip, torso=-90, neck=None, nh=None, fh=None, nf=None, ff=None, eb=1, kb=-1
         if tgt is not None:
             H = hip + perp*0.42*sgn if fr else hip
             p[s+'th'], p[s+'sh'] = ik(H, tgt, rig.L['th'], rig.L['sh'], bend)
-            if kw.get(s+'ft') is None and kw.get('ft') is None: p[s+'ft'] = p[s+'sh'] - 90
+            if kw.get(s+'ft') is None and kw.get('ft') is None: p[s+'ft'] = 0 if tgt[1] > -0.35 else p[s+'sh'] - 90
     return (p, hip)

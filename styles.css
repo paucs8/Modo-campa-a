@@ -1744,10 +1744,6 @@ html[data-tone="aventura"] .rank-hero::before,html[data-tone="aventura"] .rank-h
 /* Ilustración del ejercicio: dos posiciones que se alternan */
 .ex-art{position:relative;display:inline-block;flex:0 0 auto;padding:0;border:0;border-radius:14px;background:#F6EEE2;overflow:hidden;cursor:zoom-in;vertical-align:middle}
 .ex-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.ex-art img{animation:exflipA 1.8s steps(1,end) infinite}
-.ex-art img + img{animation-name:exflipB}
-@keyframes exflipA{0%{opacity:1}50%{opacity:0}}
-@keyframes exflipB{0%{opacity:0}50%{opacity:1}}
 .ex-art.sm{width:52px;height:52px;margin-right:10px}
 .ex-art.ws{display:block;width:100%;height:170px;margin:10px 0 4px;border-radius:18px}
 .ex-art.big{display:block;width:100%;height:240px;border-radius:20px;cursor:default}
@@ -1756,4 +1752,10 @@ html[data-tone="aventura"] .rank-hero::before,html[data-tone="aventura"] .rank-h
 .ex-steps img{width:100%;height:120px;object-fit:contain}
 .ex-steps figcaption{color:#22343A;font-size:12.5px;font-weight:700;text-align:center;padding:2px 0 4px}
 .rx-h,.qex-h{display:flex;align-items:center;flex-wrap:wrap}
-@media (prefers-reduced-motion:reduce){.ex-art img{animation:none}.ex-art img + img{display:none}}
+
+
+.ex-art.ws{height:200px}
+.ex-art.big{height:280px}
+.ex-mus{display:flex;align-items:center;gap:8px;margin:12px 2px 0;font-size:14px}
+.ex-mus .dot{width:12px;height:12px;border-radius:50%;background:#F27A2E;flex:0 0 auto}
+.ex-steps img{height:140px}
