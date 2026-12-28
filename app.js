@@ -2671,7 +2671,7 @@ function viewQuickLog() {
   const q = ui.qlog, r = S.routines.find(x => x.id === q.routine), isAct = q.mode === 'activity';
   const exBlock = (x, key, removable) => {
     const rows = q.ex[key] || [], off = q.skip[key];
-    return html`<div class="qex ${off ? 'off' : ''}"><div class="qex-h"><b>${esc(x.name)}</b><small>${qKinds[x.kind] || ''}</small>
+    return html`<div class="qex ${off ? 'off' : ''}"><div class="qex-h">${exArt(x.name, 'sm')}<b>${esc(x.name)}</b><small>${qKinds[x.kind] || ''}</small>
       ${removable ? `<button class="btn ghost sm" data-act="qRemove" data-k="${key}">Quitar</button>` : `<button class="btn ghost sm" data-act="qSkip" data-k="${key}">${off ? 'Lo hice' : 'No lo hice'}</button>`}</div>
       ${off ? '' : `<div class="qrows">${qRows(x, rows, key)}</div><div class="edit-row"><button class="btn ghost sm" data-act="qSet" data-k="${key}" data-d="1">+ Serie</button>${rows.length > 1 ? `<button class="btn ghost sm" data-act="qSet" data-k="${key}" data-d="-1">− Serie</button>` : ''}</div>`}</div>`;
   };
@@ -2711,6 +2711,24 @@ const KIND_HELP = {
   min: 'Para rondas largas, como la comba. Te pondrá un objetivo un poco por encima de tu mejor marca.',
   run: 'Distancia y tiempo. Para ir a más kilómetros o a mejor ritmo.',
 };
+// Ilustraciones de ejercicios (assets/ex/<clave>_0 y _1: posición de inicio y de final, se alternan como una animación).
+// Hechas en ComfyUI a partir de las fotos de free-exercise-db (dominio público), con el mismo muñeco en todas.
+const EX_ART = {"abdominales":"crunches","chin-ups":"chin-up","curl de biceps":"barbell-curl","curl martillo":"hammer-curls","dominadas":"pullups","dominadas australianas":"inverted-row","elevaciones laterales":"side-lateral-raise","elevacion de piernas":"flat-bench-lying-leg-raise","elevacion de piernas colgado":"hanging-leg-raise","extension de triceps":"standing-dumbbell-triceps-extension","flexiones":"pushups","flexiones diamante":"close-grip-push-up-off-of-a-dumbbell","flexiones en pino":"handstand-push-ups","flexiones inclinadas":"incline-push-up","fondos en banco":"bench-dips","fondos en silla":"bench-dips","hip thrust":"barbell-hip-thrust","jalon al pecho":"wide-grip-lat-pulldown","mountain climbers":"mountain-climbers","muscle-up":"muscle-up","muscle-up negativas":"muscle-up","peso muerto":"romanian-deadlift","peso muerto rumano":"romanian-deadlift","pino contra la pared":"handstand-push-ups","plancha":"plank","plancha lateral":"side-bridge","prensa de piernas":"leg-press","press banca":"barbell-bench-press-medium-grip","press inclinado":"barbell-incline-bench-press-medium-grip","press militar":"standing-military-press","puente de gluteo":"barbell-hip-thrust","puente de gluteo a una pierna":"single-leg-glute-bridge","remo con barra":"bent-over-barbell-row","remo con mancuerna":"one-arm-dumbbell-row","remo invertido":"inverted-row","saltar a la comba":"rope-jumping","saltos":"freehand-jump-squat","sentadilla":"barbell-squat","sentadilla bulgara":"split-squat-with-dumbbells","sentadillas sin peso":"bodyweight-squat","zancadas con salto":"split-jump","colgarse de la barra":"pullups"};
+function exArtKey(name) {
+  const n = normTxt(name || '').trim();
+  if (EX_ART[n]) return EX_ART[n];
+  // nombres parecidos (ej: "Press banca con mancuernas", "Sentadilla goblet"): la clave más larga que aparezca en el nombre
+  const k = Object.keys(EX_ART).filter(k => n.includes(k)).sort((a, b) => b.length - a.length)[0];
+  return k ? EX_ART[k] : null;
+}
+const exArt = (name, cls = '') => { const k = exArtKey(name); return k ? `<button class="ex-art ${cls}" data-act="exZoom" data-n="${esc(name)}" aria-label="Ver cómo se hace ${esc(name)}"><img src="assets/ex/${k}_0.webp" alt=""><img src="assets/ex/${k}_1.webp" alt=""></button>` : ''; };
+function viewExZoom() {
+  const k = exArtKey(ui.exZoom); if (!k) return '';
+  return html`<div class="sheet-bg" data-act="exZoomClose"></div><section class="sheet ex-zoom" role="dialog" aria-label="Cómo se hace ${esc(ui.exZoom)}"><div class="sheet-grip"></div>
+    <div class="edit-row spread"><h3>${esc(ui.exZoom)}</h3><button class="btn ghost" data-act="exZoomClose">Cerrar</button></div>
+    <div class="ex-art big"><img src="assets/ex/${k}_0.webp" alt="Posición de inicio"><img src="assets/ex/${k}_1.webp" alt="Posición final"></div>
+    <div class="ex-steps"><figure><img src="assets/ex/${k}_0.webp" alt=""><figcaption>1 · Empiezas así</figcaption></figure><figure><img src="assets/ex/${k}_1.webp" alt=""><figcaption>2 · Y llegas a esto</figcaption></figure></div></section>`;
+}
 const COMMON_EXERCISES = ['Flexiones', 'Flexiones diamante', 'Flexiones inclinadas', 'Dominadas', 'Dominadas australianas', 'Fondos en paralelas', 'Fondos en silla', 'Sentadillas sin peso', 'Sentadilla búlgara', 'Zancadas', 'Puente de glúteo', 'Elevación de gemelos', 'Plancha', 'Plancha lateral', 'Abdominales', 'Elevación de piernas', 'Mountain climbers', 'Burpees', 'Jumping jacks', 'Saltar a la comba', 'Correr', 'Bici', 'Sentadilla', 'Peso muerto', 'Peso muerto rumano', 'Press banca', 'Press inclinado', 'Press militar', 'Remo con barra', 'Remo con mancuerna', 'Jalón al pecho', 'Curl de bíceps', 'Curl martillo', 'Extensión de tríceps', 'Elevaciones laterales', 'Prensa de piernas', 'Hip thrust', 'Baile', 'Yoga', 'Pilates', 'Estiramientos', 'Natación', 'Caminar', 'Pádel', 'Fútbol', 'Baloncesto', 'Escalada', 'Patinar', 'Boxeo', 'Giros', 'Saltos', 'Footwork', 'Aislamientos', 'Ondas', 'Freezes', 'Pasadas de coreografía', 'Cardio de baile', 'Estiramientos de baile', 'Pike push-ups', 'Flexiones arqueras', 'Flexiones pseudo planche', 'Chin-ups', 'Remo invertido', 'Elevación de piernas colgado', 'Colgarse de la barra', 'Hollow hold', 'L-sit', 'Pistol squat', 'Pistol squat asistida', 'Dragon flag', 'Dragon flag negativas', 'Muscle-up', 'Muscle-up negativas', 'Front lever tuck', 'Back lever tuck', 'Pino contra la pared', 'Pino libre (intentos)', 'Flexiones en pino', 'Planche lean', 'Fondos en banco', 'Zancadas con salto', 'Puente de glúteo a una pierna'];
 
 function viewExerciseForm(r, x, inSession) {
@@ -2760,7 +2778,7 @@ function viewRoutinePage(r) {
     if (editing && formOpenFor(r.id, x.id) && !ui.exForm.inSession) return `<li class="formli">${viewExerciseForm(r, x, false)}</li>`;
     const st = exerciseStats(x.id), next = nextSession(x), today = next.rows.map(row => parseSet(x.kind, row)).filter(Boolean).map(setText);
     const toca = !today.length ? `${x.sets || 1} ${x.sets === 1 ? 'serie' : 'series'} · primera vez, elige tú` : today.every(t => t === today[0]) ? `${today.length} × ${today[0]}` : today.join(' · ');
-    return html`<li class="rx-card ${editing ? 'editing' : ''}"><div class="rx-h"><b>${esc(x.name)}</b><small>${scheme(x)}</small>
+    return html`<li class="rx-card ${editing ? 'editing' : ''}"><div class="rx-h">${exArt(x.name, 'sm')}<b>${esc(x.name)}</b><small>${scheme(x)}</small>
         ${editing ? `<span class="rx-tools"><button class="icon-b" data-act="moveExercise" data-r="${r.id}" data-id="${x.id}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button><button class="icon-b" data-act="moveExercise" data-r="${r.id}" data-id="${x.id}" data-d="1" ${i === r.exercises.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button><button class="btn sm" data-act="editExercise" data-r="${r.id}" data-id="${x.id}">Editar</button></span>` : ''}</div>
       ${editing ? '' : html`<div class="rx-b"><span class="rx-toca"><span class="label">Hoy toca</span>${esc(toca)}</span>${st.best ? `<button class="pr" data-act="openStats" data-id="${x.id}">${GLYPH.chart}${esc(setText(st.best))}</button>` : ''}</div>
       <small class="hint">${esc(next.tip)}</small>`}</li>`;
@@ -2918,7 +2936,7 @@ function viewSession() {
   if (x) {
     const st = exerciseStats(x.id), next = nextSession(x), rows = d.ex[x.id] || (d.ex[x.id] = []);
     const best = st.best ? setScore(st.best) : null;
-    card = html`<div class="ws-card"><div class="ws-h"><span class="label">Ejercicio ${d.cur + 1} de ${xs.length}</span><h3>${esc(x.name)}</h3>
+    card = html`<div class="ws-card"><div class="ws-h"><span class="label">Ejercicio ${d.cur + 1} de ${xs.length}</span><h3>${esc(x.name)}</h3>${exArt(x.name, 'ws')}
         <small>${scheme(x)}${st.last ? ' · la última vez: ' + esc(st.last.sets.map(setText).join(', ')) : ''}</small>${when(st.last, `<button class="link-btn" data-act="openStats" data-id="${x.id}">${GLYPH.chart} Ver progreso</button>`)}</div>
       <div class="ws-tips"><span class="sug ${next.levelUp ? '' : 'keep'}">${esc(next.tip)}</span>${st.best ? `<span class="best">${ic('trofeo')} Récord: ${esc(setText(st.best))}</span>` : ''}</div>
       <div class="wsets">${rows.map((row, i) => viewSetRow(x, row, i, best))}</div>
@@ -3281,7 +3299,7 @@ function render() {
   nav.hidden = false;
   const appEl = document.getElementById('app'), oldImgs = keepImages(appEl);
   const main = campaign ? viewCampaign(campaign) : ui.view === 'shop' ? viewShop() : ui.view === 'ranking' ? viewRanking() : ui.view === 'profile' ? viewProfile() : ui.view === 'player' ? viewPlayer() : ui.view === 'ideas' ? viewIdeas() : ui.view.startsWith('rt:') && S.routines.some(r => 'rt:' + r.id === ui.view) ? viewRoutinePage(S.routines.find(r => 'rt:' + r.id === ui.view)) : viewHome();
-  const htmlApp = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.qmark ? viewQuickMark() : '') + viewCoopSheet() + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
+  const htmlApp = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.qmark ? viewQuickMark() : '') + (ui.exZoom ? viewExZoom() : '') + viewCoopSheet() + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
     + `<datalist id="ex-list">${COMMON_EXERCISES.map(n => `<option value="${n}">`).join('')}</datalist>`;
   const htmlNav = viewNav();
   // Si no ha cambiado nada visible, no se toca la pantalla: al entrar llegan muchos datos seguidos
@@ -3947,6 +3965,8 @@ const actions = {
   },
   qAct: el => { ui.qlog.activity = el.dataset.k; render(); },
   qInt: el => { ui.qlog.int = el.dataset.k; render(); },
+  exZoom: el => { ui.exZoom = el.dataset.n; render(); },
+  exZoomClose: () => { ui.exZoom = null; render(); },
   qRounds: el => { const q = ui.qlog; q.rounds = Math.max(0, Math.min(12, (q.rounds || 0) + (+el.dataset.d))); render(); },
   qMins: el => { const q = ui.qlog; q.mins = String(Math.max(0, (parseInt(q.mins, 10) || 0) + (+el.dataset.d))); render(); },
   qSkip: el => { const q = ui.qlog; q.skip[el.dataset.k] = !q.skip[el.dataset.k]; render(); },
