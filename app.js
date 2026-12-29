@@ -2667,6 +2667,101 @@ function qEstimate(q) {
   const rounds = Math.min(12, q.rounds || 0);
   return `≈ +${Math.max(2, Math.round(Math.min(120, mins) * INTENSITY[qInt(q)].xpm)) + rounds * ROUND_XP} XP por ${Math.min(120, mins)} min${rounds ? ` y ${rounds} ${rounds === 1 ? 'round' : 'rounds'} de sparring` : ''}.`;
 }
+
+// ---------- Pegar el entreno como texto (JSON) ----------
+// Para quien prefiere dictárselo a Claude o ChatGPT: copia las instrucciones, le manda un audio y pega lo que le devuelva.
+const PASTE_EXAMPLE = {
+  fecha: 'hoy', actividad: 'Gimnasio', minutos: 60, intensidad: 'media', nota: '',
+  ejercicios: [
+    { nombre: 'Press banca', series: [{ repes: 10, kg: 60 }, { repes: 8, kg: 65 }] },
+    { nombre: 'Dominadas', series: 3, repes: 8 },
+    { nombre: 'Plancha', series: [{ segundos: 45 }, { segundos: 40 }] },
+    { nombre: 'Correr', series: [{ km: 5, minutos: 28 }] },
+  ],
+};
+const pastePrompt = () => `Te voy a contar (por audio o texto) el entreno que he hecho. Devuélveme SOLO este JSON relleno, sin explicaciones, para pegarlo en mi app:
+
+${JSON.stringify(PASTE_EXAMPLE, null, 2)}
+
+Reglas:
+- fecha: "hoy", "ayer" o AAAA-MM-DD.
+- actividad: ${S.routines.filter(r => !r.other).length ? `el nombre de mi rutina si es una de estas (${S.routines.filter(r => !r.other).map(r => r.name).join(', ')}); si no, ` : ''}lo que he hecho (Gimnasio, Boxeo, Correr...).
+- intensidad: "suave", "media" o "fuerte".
+- En cada serie usa solo lo que toque: repes y kg (si hay peso), segundos, minutos o km.
+- Si todas las series son iguales puedes poner "series": 3, "repes": 10, "kg": 60.
+- Lo que no te diga, déjalo fuera.`;
+function parsePasted(text) {
+  let t = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error('No encuentro el JSON. Pega todo lo que va entre { y }.');
+  let o;
+  try { o = JSON.parse(t.slice(a, b + 1).replace(/,\s*([}\]])/g, '$1')); } catch (e) { throw new Error('El texto no es un JSON válido. Pídele que te lo devuelva otra vez, solo el JSON.'); }
+  const pick = (obj, ...keys) => { for (const k of keys) if (obj && obj[k] !== undefined && obj[k] !== '') return obj[k]; return undefined; };
+  const n = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(x) ? x : undefined; };
+  const exs = (pick(o, 'ejercicios', 'exercises') || []).map(e => {
+    if (typeof e === 'string') return { nombre: e, series: [] };
+    const name = String(pick(e, 'nombre', 'name', 'ejercicio') || '').trim();
+    let sets = pick(e, 'series', 'sets');
+    const base = { r: n(pick(e, 'repes', 'reps', 'repeticiones')), kg: n(pick(e, 'kg', 'peso', 'weight')), seg: n(pick(e, 'segundos', 'seg', 'seconds')), min: n(pick(e, 'minutos', 'min', 'minutes')), km: n(pick(e, 'km', 'distancia')) };
+    if (typeof sets === 'number' || typeof sets === 'string') sets = Array.from({ length: Math.max(1, Math.min(20, parseInt(sets, 10) || 1)) }, () => ({}));
+    if (!Array.isArray(sets) || !sets.length) sets = [{}];
+    sets = sets.map(st => typeof st === 'number' ? { r: st } : {
+      r: n(pick(st, 'repes', 'reps', 'repeticiones')) ?? base.r, kg: n(pick(st, 'kg', 'peso', 'weight')) ?? base.kg,
+      seg: n(pick(st, 'segundos', 'seg', 'seconds')) ?? base.seg, min: n(pick(st, 'minutos', 'min', 'minutes')) ?? base.min, km: n(pick(st, 'km', 'distancia')) ?? base.km,
+    });
+    return { name, sets };
+  }).filter(e => e.name);
+  return { fecha: pick(o, 'fecha', 'date', 'dia'), actividad: String(pick(o, 'actividad', 'rutina', 'activity') || '').trim(), mins: n(pick(o, 'minutos', 'duracion', 'minutes', 'tiempo')),
+    int: String(pick(o, 'intensidad', 'intensity') || '').toLowerCase(), nota: String(pick(o, 'nota', 'notas', 'note') || '').trim(), rounds: n(pick(o, 'rounds', 'asaltos')), exs };
+}
+function pastedKind(sets, known) {
+  if (known) return known.kind;
+  if (sets.some(s => s.km)) return 'run';
+  if (sets.some(s => s.seg) && !sets.some(s => s.r)) return 'seg';
+  if (sets.some(s => s.min) && !sets.some(s => s.r)) return 'min';
+  if (sets.some(s => s.kg) && sets.every(s => s.kg)) return 'peso';
+  return 'reps';
+}
+function pastedRow(kind, s) {
+  const v = x => x === undefined ? '' : String(x);
+  if (kind === 'peso') return { kg: v(s.kg), r: v(s.r) };
+  if (kind === 'reps') return { r: v(s.r), kg: v(s.kg) };
+  if (kind === 'run') return { km: v(s.km), t: v(s.min) };
+  if (kind === 'seg') return { t: v(s.seg ?? (s.min ? s.min * 60 : undefined)) };
+  return { t: v(s.min ?? (s.seg ? Math.round(s.seg / 6) / 10 : undefined)) };
+}
+function fillFromPaste(q, p) {
+  // día
+  if (p.fecha) {
+    const f = normTxt(String(p.fecha)); let back = null;
+    if (/hoy|today/.test(f)) back = 0; else if (/anteayer/.test(f)) back = 2; else if (/ayer|yesterday/.test(f)) back = 1;
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(f)) { const d0 = new Date(dateKey(new Date()) + 'T12:00'), d1 = new Date(f + 'T12:00'); back = Math.round((d0 - d1) / 864e5); }
+    if (back !== null && dayOptions().includes(back)) q.day = back;
+  }
+  const r = p.actividad && S.routines.find(x => !x.other && normTxt(x.name) === normTxt(p.actividad));
+  if (r) {
+    Object.assign(q, { mode: 'routine', routine: r.id, skip: {}, ex: {}, extra: [] });
+    r.exercises.forEach(x => { q.skip[x.id] = true; q.ex[x.id] = nextSession(x).rows; });
+    if (r.clase) q.int = r.clase.int;
+  } else {
+    Object.assign(q, { mode: 'activity', routine: null, activity: p.actividad || q.activity || 'Gimnasio', skip: {}, ex: {}, extra: [] });
+  }
+  if (p.mins) q.mins = String(Math.round(p.mins));
+  if (p.nota) q.note = p.nota.slice(0, 60);
+  if (p.rounds) q.rounds = Math.max(0, Math.min(12, Math.round(p.rounds)));
+  const ik = { suave: 'suave', ligera: 'suave', baja: 'suave', media: 'media', moderada: 'media', normal: 'media', fuerte: 'fuerte', alta: 'fuerte', dura: 'fuerte', intensa: 'fuerte' }[normTxt(p.int)];
+  if (ik) q.int = ik;
+  const all = S.routines.flatMap(x => x.exercises);
+  p.exs.forEach(e => {
+    const inR = r && r.exercises.find(x => normTxt(x.name) === normTxt(e.name));
+    const known = inR || all.find(x => normTxt(x.name) === normTxt(e.name));
+    const kind = pastedKind(e.sets, known);
+    const rows = e.sets.map(s => pastedRow(kind, s));
+    if (inR) { q.skip[inR.id] = false; q.ex[inR.id] = rows; return; }
+    q.extra.push({ name: known ? known.name : e.name.slice(0, 40), kind }); q.ex['n' + (q.extra.length - 1)] = rows;
+  });
+  // si un ejercicio de la rutina no aparece en lo pegado, se queda como «No lo hice»
+}
 function viewQuickLog() {
   const q = ui.qlog, r = S.routines.find(x => x.id === q.routine), isAct = q.mode === 'activity';
   const exBlock = (x, key, removable) => {
@@ -2683,6 +2778,12 @@ function viewQuickLog() {
     : `<button class="btn wide" data-act="qAdding">+ Añadir ejercicio${isAct ? ' (opcional)' : ''}</button>`;
   return html`<div class="sheet-bg" data-act="closeSheet"></div><section class="sheet qlog" role="dialog" aria-label="Apuntar entreno"><div class="sheet-grip"></div>
     <div class="edit-row spread"><h3>Apuntar entreno</h3><button class="btn ghost" data-act="closeSheet">Cerrar</button></div>
+    ${q.paste ? html`<div class="qsec qpaste"><span class="label">📋 Pegar el entreno</span>
+      <ol class="hint qp-steps"><li>Copia las instrucciones y pégaselas a Claude o ChatGPT.</li><li>Cuéntale el entreno, con un audio vale.</li><li>Pega aquí lo que te devuelva.</li></ol>
+      <button class="btn wide" data-act="qPastePrompt">Copiar instrucciones</button>
+      <textarea id="qp-text" rows="6" placeholder='{ "actividad": "Gimnasio", "minutos": 60, "ejercicios": [ … ] }'></textarea>
+      <div class="edit-row"><button class="btn primary" data-act="qPasteFill">Rellenar</button><button class="btn ghost" data-act="qPaste">Cancelar</button></div></div>`
+    : `<button class="btn ghost wide qpaste-open" data-act="qPaste">📋 Pegar el entreno como texto (desde Claude o ChatGPT)</button>`}
     <div class="qsec"><span class="label">¿Cuándo?</span><div class="day-switch">${dayOptions().map(i => `<button data-act="qDay" data-k="${i}" aria-selected="${q.day === i}">${dayChip(i)}</button>`).join('')}</div></div>
     <div class="qsec"><span class="label">¿Qué has hecho?</span><div class="chips">
       <button class="chip-btn" data-act="qMode" data-k="activity" aria-pressed="${isAct}">🏃 Una actividad (baile, correr, partido…)</button>
@@ -3958,6 +4059,20 @@ const actions = {
     const sh = document.querySelector('.sheet');
     const done = () => { ui.qlog = null; ui.startPick = false; ui.routineTpl = false; ui.exStats = null; render(); };
     if (sh) { sh.classList.add('out'); const bg = document.querySelector('.sheet-bg'); if (bg) bg.classList.add('out'); setTimeout(done, 220); } else done();
+  },
+  qPaste: () => { ui.qlog.paste = !ui.qlog.paste; render(); if (ui.qlog.paste) { const t = document.getElementById('qp-text'); if (t) t.focus(); } },
+  qPastePrompt: () => {
+    const txt = pastePrompt();
+    const ok = () => toast('Instrucciones copiadas. Pégaselas a Claude o ChatGPT');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => { const t = document.getElementById('qp-text'); if (t) { t.value = txt; t.select(); } toast('Cópialo del recuadro'); });
+    else { const t = document.getElementById('qp-text'); if (t) { t.value = txt; t.select(); } toast('Cópialo del recuadro'); }
+  },
+  qPasteFill: () => {
+    const t = document.getElementById('qp-text'); let p;
+    try { p = parsePasted(t ? t.value : ''); } catch (e) { toast(e.message); return; }
+    if (!p.exs.length && !p.mins && !p.actividad) { toast('No veo ejercicios ni minutos en el texto'); return; }
+    fillFromPaste(ui.qlog, p); ui.qlog.paste = false; render();
+    toast(`Rellenado: ${p.exs.length} ${p.exs.length === 1 ? 'ejercicio' : 'ejercicios'}. Revísalo y dale a Guardar`);
   },
   qDay: el => { ui.qlog.day = +el.dataset.k; render(); },
   qMode: () => { Object.assign(ui.qlog, { mode: 'activity', routine: null, ex: Object.fromEntries(Object.entries(ui.qlog.ex).filter(([k]) => k[0] === 'n')), skip: {} }); render(); },

@@ -1759,3 +1759,8 @@ html[data-tone="aventura"] .rank-hero::before,html[data-tone="aventura"] .rank-h
 .ex-mus{display:flex;align-items:center;gap:8px;margin:12px 2px 0;font-size:14px}
 .ex-mus .dot{width:12px;height:12px;border-radius:50%;background:#F27A2E;flex:0 0 auto}
 .ex-steps img{height:140px}
+
+.qpaste-open{margin:4px 0 10px}
+.qpaste textarea{width:100%;margin:10px 0 8px;font:13px/1.4 ui-monospace,Menlo,monospace;border-radius:12px;padding:10px;border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.7);color:inherit;resize:vertical}
+.qp-steps{margin:4px 0 10px 18px;padding:0}
+.qp-steps li{margin:2px 0}
