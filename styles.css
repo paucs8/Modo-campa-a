@@ -1809,3 +1809,21 @@ html[data-tone="aventura"] .rank-hero::before,html[data-tone="aventura"] .rank-h
 .fit-legend .them::before{background:#F27A2E}
 .fit-rules{margin:4px 0 10px;font-size:14px}
 .fit-rules summary{cursor:pointer;opacity:.85}
+
+/* Macros */
+.mac-goal{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mac-goal .edit-row{grid-column:1/-1}
+.mac-kcal{display:flex;align-items:baseline;gap:8px;margin:4px 0 10px}
+.mac-kcal b{font-size:34px;font-weight:800}
+.mac-row{margin:8px 0}
+.mac-top{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.mac-top small{font-weight:500;opacity:.65}
+.mac-row.k-p .mac-bar i{background:#F27A2E}.mac-row.k-c .mac-bar i{background:#F2C14E}.mac-row.k-g .mac-bar i{background:#8FC7E8}
+.mac-row.over .mac-top b{color:#FF9A7A}
+.mac-list{list-style:none;padding:0;margin:10px 0}
+.mac-list li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.mac-list li small{grid-column:1;opacity:.7}
+.mac-list li .del{grid-row:1/3;grid-column:2}
+.mac-add{display:grid;gap:8px;margin-top:8px}
+.mac-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mac-nums input{min-width:0}

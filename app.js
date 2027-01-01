@@ -2679,6 +2679,68 @@ function viewWeightChart() {
     ${ticks}</svg>
     <div class="wlegend" style="--wc:${col}"><span><i class="k-pt"></i>Lo que apuntas</span><span><i class="k-tr"></i>Media de 7 días</span>${toward ? '<span><i class="k-pr"></i>A tu ritmo</span>' : ''}${plan ? `<span><i class="k-pl"></i>Ruta al objetivo (${String(w.pace).replace('.', ',')} kg/sem)</span>` : ''}${goal != null && !goalIn ? `<span>Objetivo ${fmt(goal)} kg ${goal < dmin ? '↓' : '↑'} (fuera de la gráfica)</span>` : ''}</div>`;
 }
+
+/* ---------- Macros: lo que comes al día (proteína, hidratos y grasas) ---------- */
+const MACROS = { p: { name: 'Proteína', short: 'P', kcal: 4 }, c: { name: 'Hidratos', short: 'H', kcal: 4 }, g: { name: 'Grasas', short: 'G', kcal: 9 } };
+const mac = () => S.macros || { goal: null, log: {} };
+const macDay = d => (mac().log || {})[d] || [];
+const macKcal = e => e.kcal != null && e.kcal !== '' ? +e.kcal : Math.round((+e.p || 0) * 4 + (+e.c || 0) * 4 + (+e.g || 0) * 9);
+const macSum = list => list.reduce((a, e) => ({ kcal: a.kcal + macKcal(e), p: a.p + (+e.p || 0), c: a.c + (+e.c || 0), g: a.g + (+e.g || 0) }), { kcal: 0, p: 0, c: 0, g: 0 });
+/** Objetivo aproximado con tu peso: proteína 2 g/kg, grasas 0,9 g/kg y el resto hidratos. */
+function macSuggest() {
+  const kg = lastKg(); if (!kg) return null;
+  const goal = S.weight.goal, dir = goal == null ? 0 : goal < kg - 0.5 ? -1 : goal > kg + 0.5 ? 1 : 0;
+  const kcal = Math.round(kg * 31 * (dir < 0 ? 0.85 : dir > 0 ? 1.1 : 1) / 10) * 10;
+  const p = Math.round(kg * 2), g = Math.round(kg * 0.9), c = Math.max(50, Math.round((kcal - p * 4 - g * 9) / 4));
+  return { kcal, p, c, g, dir };
+}
+const MAC_EXAMPLE = { comidas: [{ nombre: 'Pollo con arroz', proteina: 45, hidratos: 70, grasas: 12 }, { nombre: 'Yogur griego', proteina: 10, hidratos: 6, grasas: 5 }] };
+const macPrompt = () => `Te voy a decir (por audio, texto o foto) lo que he comido. Calcula las macros aproximadas y devuélveme SOLO este JSON, sin explicaciones, para pegarlo en mi app:
+
+${JSON.stringify(MAC_EXAMPLE, null, 2)}
+
+Reglas: gramos de proteína, hidratos y grasas de cada comida, números redondos. Si no digo cantidades, usa una ración normal.`;
+function macParse(text) {
+  const t = String(text || '').replace(/```(?:json)?/gi, '').trim(), a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error('No encuentro el JSON. Pega todo lo que va entre { y }.');
+  let o; try { o = JSON.parse(t.slice(a, b + 1).replace(/,\s*([}\]])/g, '$1')); } catch (e) { throw new Error('El texto no es un JSON válido. Pídele que te lo devuelva otra vez.'); }
+  const list = Array.isArray(o) ? o : o.comidas || o.alimentos || o.meals || o.items || [o];
+  const n = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(x) && x >= 0 ? Math.round(x) : 0; };
+  return list.map(e => ({ n: String(e.nombre || e.name || e.comida || 'Comida').slice(0, 40), p: n(e.proteina ?? e.proteinas ?? e.protein ?? e.p), c: n(e.hidratos ?? e.carbohidratos ?? e.carbs ?? e.c), g: n(e.grasas ?? e.grasa ?? e.fat ?? e.g), kcal: e.kcal != null || e.calorias != null ? n(e.kcal ?? e.calorias) : null }))
+    .filter(e => e.p || e.c || e.g || e.kcal);
+}
+function viewMacros() {
+  const m = mac(), d = logDate(), list = macDay(d), sum = macSum(list), goal = m.goal;
+  const sug = macSuggest();
+  if (!goal || ui.macEdit) {
+    const g = goal || sug || { kcal: 2200, p: 140, c: 230, g: 70 };
+    return html`<section class="panel nofold macros"><h3>Macros</h3>
+      <p class="hint">${sug ? `Con tus ${fmt(lastKg())} kg${sug.dir < 0 ? ' y tu objetivo de bajar' : sug.dir > 0 ? ' y tu objetivo de subir' : ''} te propongo esto. Es aproximado: cámbialo si tu nutricionista o tu experiencia dicen otra cosa.` : 'Pon tus objetivos diarios. Si apuntas tu peso en Progreso, te los propongo yo.'}</p>
+      <form class="mac-goal" data-form="macGoal">
+        <label class="fld"><span>Calorías</span><input name="kcal" type="number" inputmode="numeric" value="${g.kcal}"></label>
+        ${Object.entries(MACROS).map(([k, v]) => `<label class="fld"><span>${v.name} (g)</span><input name="${k}" type="number" inputmode="numeric" value="${g[k]}"></label>`).join('')}
+        <div class="edit-row"><button class="btn primary">Guardar</button>${goal ? '<button type="button" class="btn ghost" data-act="macEdit">Cancelar</button>' : ''}</div></form></section>`;
+  }
+  const row = (k, label, val, tgt, unit) => { const p = tgt ? Math.min(1, val / tgt) : 0, over = tgt && val > tgt * 1.08;
+    return `<div class="mac-row k-${k} ${over ? 'over' : ''}"><div class="mac-top"><span>${label}</span><b class="num">${Math.round(val)}<small> / ${tgt} ${unit}</small></b></div>${bar(p, 'bar2 mac-bar')}</div>`; };
+  const recent = []; Object.keys(m.log || {}).sort().reverse().slice(0, 14).forEach(k => (m.log[k] || []).forEach(e => { if (e.n && !recent.some(r => r.n === e.n)) recent.push(e); }));
+  return html`<section class="panel nofold macros"><h3>Macros <span class="label">${d === today() ? 'Hoy' : shortDate(d)}</span></h3>
+    <div class="mac-kcal"><b class="num">${Math.max(0, goal.kcal - sum.kcal)}</b><span>kcal ${sum.kcal > goal.kcal ? 'de más' : 'te quedan'}</span></div>
+    ${row('kcal', 'Calorías', sum.kcal, goal.kcal, 'kcal')}${Object.entries(MACROS).map(([k, v]) => row(k, v.name, sum[k], goal[k], 'g')).join('')}
+    ${list.length ? `<ul class="mac-list">${list.map(e => `<li><span>${esc(e.n || 'Comida')}</span><small class="num">${e.p || 0}P · ${e.c || 0}H · ${e.g || 0}G · ${macKcal(e)} kcal</small>${confirmBtn('delMacro', 'mac:' + e.id, '✕')}</li>`).join('')}</ul>` : '<p class="hint">Aún no has apuntado nada hoy.</p>'}
+    ${ui.macPaste ? html`<div class="qpaste"><ol class="hint qp-steps"><li>Copia las instrucciones y pégaselas a Claude o ChatGPT.</li><li>Dile lo que has comido (vale un audio o una foto del plato).</li><li>Pega aquí lo que te devuelva.</li></ol>
+        <button class="btn wide" data-act="macPrompt">Copiar instrucciones</button><textarea id="mac-text" rows="5" placeholder='{ "comidas": [ … ] }'></textarea>
+        <div class="edit-row"><button class="btn primary" data-act="macPasteFill">Añadir</button><button class="btn ghost" data-act="macPaste">Cancelar</button></div></div>`
+      : html`<form class="mac-add" data-form="macAdd"><input name="n" maxlength="40" placeholder="Qué (opcional)"><div class="mac-nums">${Object.entries(MACROS).map(([k, v]) => `<input name="${k}" type="number" inputmode="decimal" placeholder="${{ p: 'Prot.', c: 'Hidr.', g: 'Grasa' }[k]} g" aria-label="${v.name} en gramos">`).join('')}</div>
+        <div class="edit-row"><button class="btn primary">Añadir</button><button type="button" class="btn ghost" data-act="macPaste">📋 Pegar desde Claude</button></div></form>
+        ${recent.length ? `<span class="label">Repetir</span><div class="chips">${recent.slice(0, 8).map((e, i) => `<button class="chip-btn" data-act="macAgain" data-k="${i}">${esc(e.n)}</button>`).join('')}</div>` : ''}`}
+    <button class="btn ghost sm" data-act="macEdit">Objetivo: ${goal.kcal} kcal · ${goal.p}P ${goal.c}H ${goal.g}G · cambiar</button></section>`;
+}
+const macAdd = entries => update(s => {
+  const m = s.macros = s.macros || { goal: null, log: {} }, d = logDate();
+  m.log[d] = [...(m.log[d] || []), ...entries.map(e => Object.assign({ id: uid() }, e))];
+  const keep = Object.keys(m.log).sort().slice(-120); Object.keys(m.log).forEach(k => { if (!keep.includes(k)) delete m.log[k]; });
+}, { reward: false });
 function viewWeight() {
   const w = S.weight, cur = lastKg(), log = w.log;
   const hasGoal = w.start != null && w.goal != null;
@@ -3454,11 +3516,12 @@ const PANELS = {
   bank: { name: 'Hucha', view: c => viewBank(c), has: c => !!c.bank },
   boss: { name: 'Jefe final', view: c => viewBoss(c), has: c => !!boss(c) },
   weight: { name: 'Peso', body: true, view: () => viewWeight() },
+  macros: { name: 'Macros', view: () => viewMacros(), has: c => c.tracker === 'body' || c.tpl === 'dieta' },
   history: { name: 'Tus entrenos', body: true, view: () => viewTraining() },
 };
-const PANEL_DEFAULT = ['train', 'check', 'bank', 'plan', 'map', 'routines', 'boss', 'weight', 'history'];
+const PANEL_DEFAULT = ['train', 'check', 'bank', 'plan', 'map', 'routines', 'boss', 'weight', 'macros', 'history'];
 // En Físico los paneles van en tres pestañas para que no sea un lío
-const FTABS = [['entrenar', 'Entrenar', ['train', 'plan', 'routines']], ['progreso', 'Progreso', ['weight', 'history']], ['misiones', 'Misiones', ['check', 'map', 'boss']]];
+const FTABS = [['entrenar', 'Entrenar', ['train', 'plan', 'routines']], ['progreso', 'Progreso', ['weight', 'history']], ['comida', 'Comida', ['macros']], ['misiones', 'Misiones', ['check', 'map', 'boss']]];
 /** Orden de paneles de una campaña: el que guardó, más los nuevos que no conocía, sin los que no aplican. */
 function campaignPanels(c) {
   const fits = k => PANELS[k] && (!PANELS[k].body || c.tracker === 'body') && (!PANELS[k].has || PANELS[k].has(c));
@@ -4286,6 +4349,12 @@ const actions = {
   npIdea: el => { const f = document.querySelector('[data-form=np] [name=t]'); if (f) { f.value = el.dataset.k; f.focus(); } },
   npSheetClose: () => update(s => { s.npSeen = Object.assign({}, s.npSeen, { [NP_YEAR()]: true }); }, { reward: false }),
   npGo: () => { update(s => { s.npSeen = Object.assign({}, s.npSeen, { [NP_YEAR()]: true }); }, { reward: false }); ui.view = 'home'; render(); const f = document.querySelector('[data-form=np] [name=t]'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => f.focus(), 350); } },
+  macEdit: () => { ui.macEdit = !ui.macEdit; render(); },
+  macPaste: () => { ui.macPaste = !ui.macPaste; render(); },
+  macPrompt: () => { const txt = macPrompt(), t = document.getElementById('mac-text'); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => toast('Instrucciones copiadas'), () => { if (t) { t.value = txt; t.select(); } }); else if (t) { t.value = txt; t.select(); } },
+  macPasteFill: () => { const t = document.getElementById('mac-text'); let list; try { list = macParse(t ? t.value : ''); } catch (e) { toast(e.message); return; } if (!list.length) { toast('No veo comidas con macros en el texto'); return; } ui.macPaste = false; macAdd(list); toast(`Añadido: ${list.length} ${list.length === 1 ? 'comida' : 'comidas'}`); },
+  macAgain: el => { const m = mac(), recent = []; Object.keys(m.log || {}).sort().reverse().slice(0, 14).forEach(k => (m.log[k] || []).forEach(e => { if (e.n && !recent.some(r => r.n === e.n)) recent.push(e); })); const e = recent[+el.dataset.k]; if (e) { macAdd([{ n: e.n, p: e.p, c: e.c, g: e.g, kcal: e.kcal ?? null }]); toast(`${e.n} añadido`); } },
+  delMacro: el => { const id = el.dataset.id.slice(4); if (ui.armed !== el.dataset.id) { ui.armed = el.dataset.id; render(); return; } ui.armed = null; update(s => { const l = s.macros && s.macros.log[logDate()]; if (l) s.macros.log[logDate()] = l.filter(e => e.id !== id); }, { reward: false }); },
   qDay: el => { ui.qlog.day = +el.dataset.k; render(); },
   qMode: () => { Object.assign(ui.qlog, { mode: 'activity', routine: null, ex: Object.fromEntries(Object.entries(ui.qlog.ex).filter(([k]) => k[0] === 'n')), skip: {} }); render(); },
   qRoutine: el => {
@@ -4493,6 +4562,18 @@ function mergeProgress(cur, inc) {
   return cur;
 }
 const forms = {
+  macGoal: (f, F) => {
+    const v = k => Math.max(0, Math.round(num(F[k].value) || 0));
+    if (!v('kcal')) { toast('Pon las calorías'); return; }
+    update(s => { s.macros = s.macros || { goal: null, log: {} }; s.macros.goal = { kcal: v('kcal'), p: v('p'), c: v('c'), g: v('g') }; }, { reward: false });
+    ui.macEdit = false; render();
+  },
+  macAdd: (f, F) => {
+    const v = k => { const x = num(F[k].value); return isFinite(x) && x > 0 ? Math.round(x) : 0; };
+    const e = { n: F.n.value.trim().slice(0, 40), p: v('p'), c: v('c'), g: v('g') };
+    if (!e.p && !e.c && !e.g) { toast('Pon al menos los gramos de algo'); return; }
+    macAdd([e]);
+  },
   np: (f, F) => {
     const t = F.t.value.trim().replace(/\s+/g, ' ');
     if (!t) { F.t.focus(); return; }
@@ -4587,7 +4668,7 @@ document.addEventListener('click', ev => {
   if (!el) return;
   const name = el.dataset.act;
   // Los botones de dos toques (borrar, comprar, canjear) guardan su confirmación
-  if (!/delete/i.test(name) && !name.startsWith('buy') && name !== 'discardSession' && name !== 'campEvolve' && name !== 'setGoal' && name !== 'bankDel') ui.armed = null;
+  if (!/^del/i.test(name) && !/delete/i.test(name) && !name.startsWith('buy') && name !== 'discardSession' && name !== 'campEvolve' && name !== 'setGoal' && name !== 'bankDel') ui.armed = null;
   if (actions[name]) actions[name](el, ev);
 });
 document.addEventListener('keydown', ev => {
