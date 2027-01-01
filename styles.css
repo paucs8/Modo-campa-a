@@ -1786,3 +1786,26 @@ html[data-tone="aventura"] .rank-hero::before,html[data-tone="aventura"] .rank-h
 .np-friend ul li{display:flex;gap:8px;font-size:14px;padding:2px 0}
 .np-friend ul li.ok{opacity:.7;text-decoration:line-through}
 .np-dot{width:14px;flex:0 0 auto;text-align:center}
+
+/* Reto de forma */
+.wcomp input{min-width:0}
+.wfat{font-weight:500;opacity:.7;margin-left:4px}
+.fit-how{margin:6px 0 10px 18px;padding:0;font-size:13px;opacity:.85}
+.fit-bet{margin:8px 0 4px;font-size:14px}
+.fit-chart{width:100%;height:90px;margin:8px 0 4px;overflow:visible}
+.fit-chart polyline{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.fit-chart .me{stroke:#CDE59A}.fit-chart .them{stroke:#F27A2E;opacity:.85}
+.fit-chart .zero{stroke:rgba(255,255,255,.18);stroke-dasharray:3 4;vector-effect:non-scaling-stroke}
+.fit-table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:14px}
+.fit-table th{text-align:left;font-weight:600;opacity:.8;padding:6px 4px}
+.fit-table td{padding:6px 4px;font-weight:700}
+.fit-table td small{display:block;font-weight:500;opacity:.65;font-size:12px}
+.fit-table tbody tr{border-top:1px solid rgba(255,255,255,.08)}
+.fit-warn{background:rgba(242,122,46,.18);border-radius:12px;padding:8px 10px;font-size:13px}
+.fit-log{margin-top:8px}
+.fit-log input{min-width:0}
+.fit-legend{display:flex;gap:14px;font-size:12px;opacity:.85;margin-bottom:4px}
+.fit-legend span::before{content:'';display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:#CDE59A}
+.fit-legend .them::before{background:#F27A2E}
+.fit-rules{margin:4px 0 10px;font-size:14px}
+.fit-rules summary{cursor:pointer;opacity:.85}

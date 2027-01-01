@@ -1207,7 +1207,48 @@ function viewCoopInvites() {
       <div class="edit-row"><button class="btn primary" data-act="coopAccept" data-id="${r.id}">Unirme</button><button class="btn ghost" data-act="coopDecline" data-id="${r.id}">No, gracias</button></div></section>`; }).join('');
 }
 /* ---------- Duelos 1 contra 1: una semana, quien más XP o más entrenos, con monedas en juego ---------- */
-const DUEL_METRIC = { xp: { name: 'Más XP', desc: 'más XP', unit: 'XP' }, entrenos: { name: 'Más días entrenados', desc: 'más días entrenados', unit: 'entrenos' } };
+const DUEL_METRIC = { xp: { name: 'Más XP', desc: 'más XP', unit: 'XP' }, entrenos: { name: 'Más días entrenados', desc: 'más días entrenados', unit: 'entrenos' }, forma: { name: 'Reto de forma', desc: 'quién se pone más en forma', unit: 'pts' } };
+/* ---------- Reto de forma: varias semanas, gana quien más mejora respecto a cómo empezó ---------- */
+// Se puntúa el cambio de cada uno, no el peso: así es justo aunque uno pese 60 y otro 90, o uno quiera bajar y otro ganar músculo.
+const FIT_PARTS = {
+  grasa: { name: '% de grasa', how: '10 pts por cada punto de grasa que bajes' },
+  peso: { name: 'Peso', how: '5 pts por cada 1% de tu peso que te acerques a tu objetivo (si no tienes, cuenta bajar)' },
+  musculo: { name: '% de músculo', how: '10 pts por cada punto de músculo que ganes' },
+  entrenos: { name: 'Entrenos', how: '1 pt por cada día que entrenes' },
+};
+const FIT_WEEKS = [4, 6, 8, 12];
+const isFit = d => d && d.metric === 'forma';
+const fitCfg = d => Object.assign({ weeks: 8, parts: ['grasa', 'peso', 'entrenos'], bet: '' }, (d && d.config) || {});
+/** Medición de partida: la última de los 14 días antes de empezar, o si no la primera después. */
+function fitBase(field, start, end) {
+  const log = S.weight.log.filter(p => p[field] != null);
+  const before = log.filter(p => p.d <= start && p.d >= addDays(start, -14)).pop();
+  return before || log.find(p => p.d >= start && p.d < end) || null;
+}
+function fitScore(d, until) {
+  const c = fitCfg(d), start = d.start_day, end = d.end_day, upto = until || today();
+  const lastIn = field => S.weight.log.filter(p => p[field] != null && p.d <= upto && p.d < end).pop() || null;
+  const parts = {}; let pts = 0;
+  if (c.parts.includes('grasa')) { const a = fitBase('fat', start, end), b = lastIn('fat'); const ch = a && b && b.d > a.d ? a.fat - b.fat : 0; parts.grasa = { ok: !!a, ch: Math.round(ch * 10) / 10, pts: Math.round(ch * 10) }; }
+  if (c.parts.includes('musculo')) { const a = fitBase('mus', start, end), b = lastIn('mus'); const ch = a && b && b.d > a.d ? b.mus - a.mus : 0; parts.musculo = { ok: !!a, ch: Math.round(ch * 10) / 10, pts: Math.round(ch * 10) }; }
+  if (c.parts.includes('peso')) {
+    const a = fitBase('kg', start, end), b = lastIn('kg'); let pc = 0, kg = 0;
+    if (a && b && b.d > a.d) { const dir = S.weight.goal != null && S.weight.goal > a.kg ? -1 : 1; kg = b.kg - a.kg; pc = (a.kg - b.kg) / a.kg * 100 * dir; }
+    parts.peso = { ok: !!a, pc: Math.round(pc * 10) / 10, kg: Math.round(kg * 10) / 10, pts: Math.round(pc * 5) };
+  }
+  if (c.parts.includes('entrenos')) { const n = S.train.filter(k => k >= start && k < end && k <= upto).length; parts.entrenos = { ok: true, n, pts: n }; }
+  Object.values(parts).forEach(p => { pts += p.pts; });
+  return { pts, parts };
+}
+/** Lo que ve el rival: solo los cambios, nunca los kilos. */
+function fitPublic(d) {
+  const sc = fitScore(d), days = [], start = d.start_day, last = today() < d.end_day ? today() : addDays(d.end_day, -1);
+  const span = Math.max(1, dayNum(last) - dayNum(start)), step = Math.max(1, Math.ceil(span / 20));
+  for (let i = 0; i <= span; i += step) days.push(addDays(start, i));
+  if (days[days.length - 1] !== last) days.push(last);
+  return { pts: sc.pts, parts: sc.parts, s: days.map(k => [k, fitScore(d, k).pts]) };
+}
+
 const DUEL_STAKES = [0, 50, 100, 200];
 const addDays = (key, n) => { const d = new Date(key + 'T12:00'); d.setDate(d.getDate() + n); return dateKey(d); };
 /** Los duelos van de lunes a domingo y siempre empiezan la semana siguiente, para que nadie salga con ventaja. */
@@ -1219,6 +1260,7 @@ function myDuelScore(d) {
   if (!d.start_day || today() < d.start_day) return 0;
   const end = d.end_day, now = today(), until = now < end ? null : end;
   if (d.metric === 'entrenos') return S.train.filter(k => k >= d.start_day && k < end).length;
+  if (isFit(d)) return fitScore(d, until || undefined).pts;
   return xpSince(d.start_day, until);
 }
 const duelScores = d => { const mine = myDuelScore(d), theirs = iAmChallenger(d) ? d.opponent_score : d.challenger_score; return { mine, theirs: theirs || 0 }; };
@@ -1245,7 +1287,10 @@ function syncDuels() {
     // Punto de partida de mi XP: lo que tenía al empezar el duelo (si lo veo el mismo día, lo que tengo ahora)
     if (d.metric === 'xp' && d.start_day && today() >= d.start_day && S.duelBase[d.id] == null) { S.duelBase[d.id] = today() === d.start_day ? totalXP() : xpBefore(d.start_day); persist(); }
     const field = iAmChallenger(d) ? 'challenger_score' : 'opponent_score', mine = myDuelScore(d);
-    if (d.status === 'active' && d[field] !== mine) { d[field] = mine; cloud.client.from('duels').update({ [field]: mine }).eq('id', d.id).then(() => {}); }
+    if (d.status === 'active' && isFit(d) && today() >= d.start_day) {
+      const dk = iAmChallenger(d) ? 'challenger_data' : 'opponent_data', pub = fitPublic(d), was = JSON.stringify(d[dk] || {});
+      if (d[field] !== mine || JSON.stringify(pub) !== was) { d[field] = mine; d[dk] = pub; cloud.client.from('duels').update({ [field]: mine, [dk]: pub }).eq('id', d.id).then(() => {}); }
+    } else if (d.status === 'active' && d[field] !== mine) { d[field] = mine; cloud.client.from('duels').update({ [field]: mine }).eq('id', d.id).then(() => {}); }
     if (today() >= d.end_day && !S.duelsSettled[d.id]) {
       const { theirs } = duelScores(d), rival = duelRival(d);
       const won = mine > theirs, lost = mine < theirs;
@@ -1253,8 +1298,9 @@ function syncDuels() {
       if (d.stake && (won || lost)) S.coinLog.push({ id: uid(), d: today(), amount: won ? d.stake : -d.stake, note: `Duelo ${won ? 'ganado a' : 'perdido contra'} ${rival.name}` });
       persist();
       if (d.status === 'active') cloud.client.from('duels').update({ status: 'finished' }).eq('id', d.id).then(() => {});
-      setTimeout(() => toast(won ? `¡Has ganado el duelo contra ${rival.name}!${d.stake ? ' +' + d.stake + ' monedas' : ''}` : lost ? `${rival.name} te ha ganado el duelo${d.stake ? ' (−' + d.stake + ' monedas)' : ''}` : `Empate en el duelo con ${rival.name}`), 1200);
-      if (won) postFeed('duel', `ha ganado el duelo contra ${rival.name} (${mine} a ${theirs} ${DUEL_METRIC[d.metric].unit})`, 'duel:' + d.id);
+      const bet = isFit(d) && fitCfg(d).bet ? ` Apuesta: ${fitCfg(d).bet}` : '';
+      setTimeout(() => toast((won ? `¡Has ganado ${isFit(d) ? 'el reto de forma' : 'el duelo'} contra ${rival.name}!${d.stake ? ' +' + d.stake + ' monedas' : ''}` : lost ? `${rival.name} te ha ganado ${isFit(d) ? 'el reto de forma' : 'el duelo'}${d.stake ? ' (−' + d.stake + ' monedas)' : ''}` : `Empate con ${rival.name}`) + bet), 1200);
+      if (won) postFeed('duel', isFit(d) ? `ha ganado el reto de forma de ${fitCfg(d).weeks} semanas contra ${rival.name} (${mine} a ${theirs} pts)${fitCfg(d).bet ? ` · ${fitCfg(d).bet}` : ''}` : `ha ganado el duelo contra ${rival.name} (${mine} a ${theirs} ${DUEL_METRIC[d.metric].unit})`, 'duel:' + d.id);
     }
   });
 }
@@ -2094,10 +2140,54 @@ function viewPlayerRoutines(r) {
   return html`<section class="panel"><h3>Sus rutinas <span class="label">${p.routines.length}</span></h3><p class="hint">Así entrena ${esc(r.name)}. Copia la que quieras y ajústala a ti.</p>
     <ul class="pick-list">${p.routines.map((rt, i) => viewSharedRoutine({ user_id: p.user_id, name: p.name, color: p.color, idx: i, routine: rt })).join('')}</ul></section>`;
 }
+
+function fitChart(a, b) {
+  const all = [...a, ...b]; if (all.length < 2) return '';
+  const days = all.map(p => dayNum(p[0])), d0 = Math.min(...days), d1 = Math.max(d0 + 1, ...days);
+  const v = all.map(p => p[1]), lo = Math.min(0, ...v), hi = Math.max(1, ...v), W = 300, H = 90;
+  const X = k => 6 + (dayNum(k) - d0) / (d1 - d0) * (W - 12), Y = y => H - 8 - (y - lo) / (hi - lo) * (H - 16);
+  const line = (s, cls) => s.length ? `<polyline class="${cls}" points="${s.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}"/>` : '';
+  return `<svg class="fit-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line class="zero" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/>${line(b, 'them')}${line(a, 'me')}</svg>`;
+}
+function viewFitCard(d, rival, who, me, stake) {
+  const c = fitCfg(d), parts = c.parts;
+  const bet = c.bet ? `<p class="fit-bet">🍽️ El que pierda: <b>${esc(c.bet)}</b></p>` : '';
+  if (d.status === 'pending') {
+    const incoming = !iAmChallenger(d);
+    return html`<li class="duel pending fit"><div class="duel-h"><span class="pill">💪 Reto de forma</span><small>${c.weeks} semanas</small></div>
+      <p><b>${esc(incoming ? rival.name : 'Tú')}</b> ${incoming ? 'te reta' : `has retado a <b>${esc(rival.name)}</b>`} a ver quién se pone más en forma. Cuenta: <b>${parts.map(k => FIT_PARTS[k].name.toLowerCase()).join(', ')}</b>. Empieza el día que ${incoming ? 'aceptes' : 'acepte'}.</p>
+      ${bet}<small class="hint">${stake}</small>
+      <div class="edit-row">${incoming ? `<button class="btn primary" data-act="acceptDuel" data-id="${d.id}">Aceptar</button><button class="btn ghost" data-act="declineDuel" data-id="${d.id}">Rechazar</button>`
+        : `<small class="hint">Esperando a que acepte…</small><button class="btn ghost" data-act="declineDuel" data-id="${d.id}">Cancelar</button>`}</div></li>`;
+  }
+  const mineSc = fitScore(d), theirD = (iAmChallenger(d) ? d.opponent_data : d.challenger_data) || {}, mine = mineSc.pts, theirs = (iAmChallenger(d) ? d.opponent_score : d.challenger_score) || 0;
+  const over = today() >= d.end_day, left = Math.max(0, dayNum(d.end_day) - dayNum(today())), res = S.duelsSettled[d.id];
+  const status = over ? (res === 'win' || mine > theirs ? '¡Has ganado!' : res === 'loss' || mine < theirs ? 'Has perdido' : 'Empate') : left <= 1 ? 'Último día' : `Quedan ${left} días`;
+  const sign = (v, suf) => v == null ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v))}${suf}`;
+  const pesoTxt = p => !p ? '–' : !p.ok ? 'sin medir' : sign(p.pc, '%');
+  const rows = parts.map(k => { const a = mineSc.parts[k], b = (theirD.parts || {})[k];
+    const txt = k === 'peso' ? [pesoTxt(a), pesoTxt(b)] : k === 'entrenos' ? [a ? a.n + ' días' : '–', b ? b.n + ' días' : '–'] : [a && a.ok ? sign(k === 'grasa' ? -a.ch : a.ch, ' pt') : 'sin medir', b ? (b.ok ? sign(k === 'grasa' ? -b.ch : b.ch, ' pt') : 'sin medir') : '–'];
+    return `<tr><th>${FIT_PARTS[k].name}</th><td>${txt[0]}<small>${a ? (a.pts > 0 ? '+' : '') + a.pts + ' pts' : ''}</small></td><td>${txt[1]}<small>${b ? (b.pts > 0 ? '+' : '') + b.pts + ' pts' : ''}</small></td></tr>`; }).join('');
+  const needBase = !over && parts.some(k => k !== 'entrenos' && mineSc.parts[k] && !mineSc.parts[k].ok);
+  const max = Math.max(1, Math.abs(mine), Math.abs(theirs));
+  const side = (p, v, cls) => `<div class="duel-side ${cls}">${avatar(p)}<b class="num">${v}</b><small>${esc(p.name)}</small><div class="duel-bar"><i style="width:${Math.max(0, v) / max * 100}%"></i></div></div>`;
+  const myS = fitPublic(d).s;
+  const logForm = ui.fitLog === String(d.id) ? html`<div class="fit-log"><div class="inrow"><input data-m="kg" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Peso hoy (kg)" value="${lastKg() ?? ''}">${parts.includes('grasa') ? `<input data-m="fatp" type="number" inputmode="decimal" step="0.1" placeholder="% grasa">` : ''}${parts.includes('musculo') ? `<input data-m="musp" type="number" inputmode="decimal" step="0.1" placeholder="% músculo">` : ''}</div>
+      <button class="btn primary wide" data-act="logWeight">Guardar medición</button><small class="hint">Mídete siempre igual (misma báscula, por la mañana y en ayunas) para que sea justo.</small></div>` : '';
+  return html`<li class="duel fit ${over ? 'over' : ''} ${mine > theirs ? 'ahead' : mine < theirs ? 'behind' : ''}"><div class="duel-h"><span class="pill">💪 Reto de forma</span><small>${status}</small></div>
+    <div class="duel-vs">${side(me, mine, 'me')}<span class="vs">VS</span>${side(who, theirs, 'them')}</div>
+    ${fitChart(myS, theirD.s || [])}${myS.length + (theirD.s || []).length > 1 ? `<div class="fit-legend"><span class="me">Tú</span><span class="them">${esc(rival.name)}</span></div>` : ''}
+    <table class="fit-table"><thead><tr><th></th><th>Tú</th><th>${esc(rival.name)}</th></tr></thead><tbody>${rows}</tbody></table>
+    ${needBase ? `<p class="fit-warn">Te falta la medición de partida. Apúntala cuanto antes: cuenta desde la primera que pongas.</p>` : ''}
+    ${over ? '' : `<button class="btn ${needBase ? 'primary' : 'ghost'} wide" data-act="fitLogOpen" data-id="${d.id}">${ui.fitLog === String(d.id) ? 'Cerrar' : '📏 Apuntar medición'}</button>`}${logForm}
+    <details class="fit-rules"><summary>¿Cómo se puntúa?</summary><ul class="fit-how">${parts.map(k => `<li><b>${FIT_PARTS[k].name}:</b> ${FIT_PARTS[k].how}</li>`).join('')}</ul><small class="hint">El peso se mide en % de lo que pesabas al empezar, a favor de tu objetivo: si uno quiere bajar y otro subir, a los dos les cuenta.</small></details>
+    ${bet}<small class="hint">${stake} · del ${shortDate(d.start_day)} al ${shortDate(addDays(d.end_day, -1))} · solo se comparten los cambios, no tus kilos</small></li>`;
+}
 function viewDuelCard(d) {
   const rival = duelRival(d), who = (ui.ranking || []).find(r => r.user_id === rival.id) || { name: rival.name, color: '#C7B5FF', user_id: rival.id };
   const me = (ui.ranking || []).find(r => r.user_id === cloud.user.id) || { name: S.name, color: S.color, look: S.look, photo: S.photo };
   const meta = DUEL_METRIC[d.metric] || DUEL_METRIC.xp, stake = d.stake ? `${coinBadge(d.stake)} en juego` : 'Sin apuesta, solo el orgullo';
+  if (isFit(d)) return viewFitCard(d, rival, who, me, stake);
   if (d.status === 'pending') {
     const incoming = !iAmChallenger(d);
     return html`<li class="duel pending"><div class="duel-h"><span class="pill">${ic('duelo')}${incoming ? 'Te han retado' : 'Reto enviado'}</span><small>${stake}</small></div>
@@ -2162,8 +2252,13 @@ function viewDuelForm(r) {
   const open = (ui.duels || []).find(d => (d.challenger === r.user_id || d.opponent === r.user_id) && (d.status === 'pending' || d.status === 'active'));
   if (open) return `<ul class="duel-list">${viewDuelCard(open)}</ul>`;
   const f = ui.duelForm, have = coins();
-  return html`<section class="panel duel-form"><h3>Retar a un duelo</h3><p class="hint">Una semana entera, de lunes a domingo. Empieza el lunes ${shortDate(nextMonday())} si acepta.</p>
-    <div class="chips">${Object.entries(DUEL_METRIC).map(([k, m]) => `<button class="chip-btn" data-act="duelMetric" data-k="${k}" aria-pressed="${f.metric === k}">${m.name}</button>`).join('')}</div>
+  const fit = f.metric === 'forma', fc = Object.assign({ weeks: 8, parts: ['grasa', 'peso', 'entrenos'], bet: '' }, f.fit || {});
+  return html`<section class="panel duel-form"><h3>Retar a un duelo</h3><p class="hint">${fit ? `Empieza el día que acepte y dura ${fc.weeks} semanas. Gana quien más mejore respecto a cómo empezó, no quien pese menos.` : `Una semana entera, de lunes a domingo. Empieza el lunes ${shortDate(nextMonday())} si acepta.`}</p>
+    <div class="chips">${Object.entries(DUEL_METRIC).map(([k, m]) => `<button class="chip-btn" data-act="duelMetric" data-k="${k}" aria-pressed="${f.metric === k}">${k === 'forma' ? '💪 ' : ''}${m.name}</button>`).join('')}</div>
+    ${fit ? html`<span class="label">Duración</span><div class="chips">${FIT_WEEKS.map(w => `<button class="chip-btn" data-act="fitWeeks" data-k="${w}" aria-pressed="${fc.weeks === w}">${w} semanas</button>`).join('')}</div>
+      <span class="label">Qué cuenta</span><div class="chips">${Object.entries(FIT_PARTS).map(([k, p]) => `<button class="chip-btn" data-act="fitPart" data-k="${k}" aria-pressed="${fc.parts.includes(k)}">${p.name}</button>`).join('')}</div>
+      <ul class="fit-how">${fc.parts.map(k => `<li><b>${FIT_PARTS[k].name}:</b> ${FIT_PARTS[k].how}</li>`).join('')}</ul>
+      <label class="fld"><span>El que pierda… (opcional)</span><input id="fit-bet" maxlength="60" value="${esc(fc.bet)}" placeholder="Ej: paga la cena"></label>` : ''}
     <span class="label">Apuesta</span><div class="chips">${DUEL_STAKES.map(v => `<button class="chip-btn" data-act="duelStake" data-k="${v}" aria-pressed="${f.stake === v}" ${v > have ? 'disabled' : ''}>${v ? v + ' monedas' : 'Nada'}</button>`).join('')}</div>
     <button class="btn primary wide" data-act="challenge" data-id="${esc(r.user_id)}">${ic('duelo')} Retar a ${esc(r.name)}</button></section>`;
 }
@@ -2612,9 +2707,10 @@ function viewWeight() {
   const paceGood = pace != null && Math.abs(pace) >= 0.05 && Math.sign(pace) === lossDir;
   const ranges = [['1m', '1 mes'], ['3m', '3 meses'], ['all', 'Todo']];
   const rows = log.slice().reverse().map((q, i, arr) => { const prev = arr[i + 1], d = prev ? q.kg - prev.kg : null;
-    return `<li><span>${shortDate(q.d)}</span><b class="num">${fmt(q.kg)} kg</b><small class="num ${d == null ? '' : d < 0 ? 'down' : d > 0 ? 'up' : ''}">${d == null ? '' : (d > 0 ? '+' : d < 0 ? '−' : '') + fmt(Math.abs(d))}</small>${confirmBtn('delWeight', 'w:' + q.d, '✕')}</li>`; }).join('');
+    return `<li><span>${shortDate(q.d)}</span><b class="num">${fmt(q.kg)} kg${q.fat != null ? ` <small class="wfat">${fmt(q.fat)}% grasa</small>` : ''}</b><small class="num ${d == null ? '' : d < 0 ? 'down' : d > 0 ? 'up' : ''}">${d == null ? '' : (d > 0 ? '+' : d < 0 ? '−' : '') + fmt(Math.abs(d))}</small>${confirmBtn('delWeight', 'w:' + q.d, '✕')}</li>`; }).join('');
   return html`<section class="panel nofold wpanel"><h3>Peso <span class="label">${log.length} ${log.length === 1 ? 'registro' : 'registros'}</span></h3>
     <div class="inrow"><input id="kg" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Peso ${deDay(ui.logDay || 0)} (kg)"><button class="btn primary" data-act="logWeight">Apuntar</button></div>
+    <div class="inrow wcomp"><input id="fatp" type="number" inputmode="decimal" step="0.1" min="3" max="60" placeholder="% grasa (opcional)"><input id="musp" type="number" inputmode="decimal" step="0.1" min="10" max="70" placeholder="% músculo (opcional)"></div>
     ${when(summary, `<p class="wsum">${summary}</p>`)}
     <div class="trio"><div><b class="num">${fmt(cur)}</b><span>Actual kg</span></div><div><b class="num ${paceGood ? 'good' : ''}">${paceTxt}</b><span>kg / semana</span></div><div><b class="num">${fmt(w.goal)}</b><span>Objetivo kg</span></div></div>
     ${when(hasGoal, bar(p, 'bar2') + `<p class="hint"><b class="num">${pct(p)}%</b> del camino desde los ${fmt(w.start)} kg</p>`)}
@@ -2628,7 +2724,7 @@ function viewWeight() {
     ${when(w.start == null, '<p class="hint">El primer peso que apuntes queda como peso inicial.</p>')}</section>`;
 }
 // ---------- Entrenar: empezar ahora, apuntar uno ya hecho y lo último que has hecho ----------
-const ACTIVITIES = ['Baile', 'Correr', 'Fútbol', 'Pádel', 'Gimnasio', 'Yoga', 'Natación', 'Bici', 'Caminar', 'Boxeo', 'Escalada', 'Skate'];
+const ACTIVITIES = ['Baile', 'Correr', 'Fútbol', 'Pádel', 'Gimnasio', 'CrossFit', 'Yoga', 'Natación', 'Bici', 'Caminar', 'Boxeo', 'Escalada', 'Skate'];
 const sessionSets = se => Object.values(se.ex || {}).reduce((a, b) => a + b.length, 0);
 function sessionLine(se) {
   const bits = [];
@@ -2686,15 +2782,40 @@ function viewQuickDone(todays, done) {
 // Marcar rápido: solo el rato y qué tipo de entreno (la XP sale de ahí)
 const QM_TYPES = { fuerza: { label: '🏋️ Fuerza', int: 'media', hint: 'Pesas, máquinas, calistenia' }, cardio: { label: '🏃 Cardio', int: 'fuerte', hint: 'Correr, bici, comba, boxeo, HIIT' }, actividad: { label: '⚽ Actividad', int: 'media', hint: 'Partido, baile, nadar, escalar…' } };
 Object.assign(QM_TYPES, { baile: { label: '💃 Baile', int: 'media', camp: 'baile' }, correr: { label: '👟 Correr', int: 'fuerte', camp: 'correr' } });
-const qmShown = () => Object.entries(QM_TYPES).filter(([, v]) => !v.camp || S.campaigns.some(c => c.tpl === v.camp));
-const qmType = q => (QM_TYPES[q.type] ? q.type : q.int === 'fuerte' ? 'cardio' : 'fuerza');
+// Deportes para marcar con un toque: cada uno elige los suyos (boxeo, CrossFit, baile…)
+const QM_CATALOG = {
+  gym: { label: '🏋️ Gimnasio', int: 'media' }, crossfit: { label: '🔥 CrossFit', int: 'fuerte' }, boxeo: { label: '🥊 Boxeo', int: 'fuerte' },
+  baile: { label: '💃 Baile', int: 'fuerte' }, correr: { label: '👟 Correr', int: 'fuerte' }, bici: { label: '🚴 Bici', int: 'media' },
+  natacion: { label: '🏊 Natación', int: 'fuerte' }, futbol: { label: '⚽ Fútbol', int: 'fuerte' }, padel: { label: '🎾 Pádel', int: 'media' },
+  escalada: { label: '🧗 Escalada', int: 'media' }, calistenia: { label: '🤸 Calistenia', int: 'media' }, yoga: { label: '🧘 Yoga', int: 'suave' },
+  pilates: { label: '🤍 Pilates', int: 'suave' }, caminar: { label: '🚶 Caminar', int: 'suave' }, artes: { label: '🥋 Artes marciales', int: 'fuerte' },
+  baloncesto: { label: '🏀 Baloncesto', int: 'fuerte' },
+};
+const qmAll = () => Object.assign({}, QM_TYPES, QM_CATALOG, S.qmCustom || {});
+const qmShown = () => {
+  const all = qmAll(), mine = (S.qmFav || []).filter(k => all[k]);
+  if (mine.length) return mine.map(k => [k, all[k]]);
+  return Object.entries(QM_TYPES).filter(([, v]) => !v.camp || S.campaigns.some(c => c.tpl === v.camp));
+};
+const qmType = q => (qmAll()[q.type] ? q.type : q.int === 'fuerte' ? 'cardio' : 'fuerza');
 function viewQuickMark() {
-  const q = ui.qmark; q.type = qmType(q); q.int = QM_TYPES[q.type].int;
-  const xp = Math.max(2, Math.round(Math.min(120, q.mins) * INTENSITY[q.int].xpm));
+  const q = ui.qmark, all = qmAll(); q.type = qmType(q); q.int = q.intSet || all[q.type].int;
+  const combat = COMBAT_RE.test(all[q.type].label);
+  const xp = Math.max(2, Math.round(Math.min(120, q.mins) * INTENSITY[q.int].xpm)) + (combat ? Math.min(12, q.rounds || 0) * ROUND_XP : 0);
+  if (q.pick) {
+    const fav = S.qmFav || [];
+    return html`<div class="sheet-bg" data-act="qmClose"></div><section class="sheet qmark" role="dialog" aria-label="Elegir tus deportes"><div class="sheet-grip"></div>
+      <div class="edit-row spread"><h3>Tus deportes</h3><button class="btn ghost" data-act="qmPick">Listo</button></div>
+      <p class="hint">Elige lo que sueles hacer y te saldrá siempre para marcarlo con un toque.</p>
+      <div class="chips">${Object.entries(Object.assign({}, QM_CATALOG, S.qmCustom || {})).map(([k, v]) => `<button class="chip-btn" data-act="qmFav" data-k="${k}" aria-pressed="${fav.includes(k)}">${esc(v.label)}</button>`).join('')}</div>
+      <span class="label">¿Otro?</span><div class="inrow"><input id="qm-new" maxlength="24" placeholder="Ej: Muay thai, Surf…"><button class="btn" data-act="qmNew">Añadir</button></div>
+      <button class="btn primary wide" data-act="qmPick">Listo</button></section>`;
+  }
   return html`<div class="sheet-bg" data-act="qmClose"></div><section class="sheet qmark" role="dialog" aria-label="Marcar entreno"><div class="sheet-grip"></div>
     <div class="edit-row spread"><h3>Entreno ${deDay(ui.logDay || 0)}</h3><button class="btn ghost" data-act="qmClose">Cerrar</button></div>
     <span class="label">¿Cuánto rato?</span><div class="chips">${[...new Set([30, 45, 60, 90, 120, q.mins])].sort((a, b) => a - b).map(m => `<button class="chip-btn" data-act="qmMins" data-k="${m}" aria-pressed="${q.mins === m}">${m < 60 ? m + ' min' : String(m / 60).replace('.', ',') + ' h'}</button>`).join('')}</div>
-    <span class="label">¿Qué has hecho?</span><div class="chips">${qmShown().map(([k, v]) => `<button class="chip-btn" data-act="qmType" data-k="${k}" aria-pressed="${q.type === k}">${v.label}</button>`).join('')}</div>
+    <span class="label">¿Qué has hecho?</span><div class="chips">${qmShown().map(([k, v]) => `<button class="chip-btn" data-act="qmType" data-k="${k}" aria-pressed="${q.type === k}">${esc(v.label)}</button>`).join('')}<button class="chip-btn ghost" data-act="qmPick">${(S.qmFav || []).length ? '✏️ Cambiar' : '✏️ Elegir los míos'}</button></div>
+    ${combat ? `<span class="label">🥊 Rounds de sparring (opcional)</span><div class="stp rounds"><button class="stp-b" data-act="qmRounds" data-d="-1" aria-label="Menos rounds">−</button><b class="num">${q.rounds || 0}</b><span class="stp-u">rounds</span><button class="stp-b" data-act="qmRounds" data-d="1" aria-label="Más rounds">+</button></div>` : ''}
     <button class="btn primary wide" data-act="qmSave">Marcar · +${xp} XP</button>
 </section>`;
 }
@@ -3801,14 +3922,21 @@ const actions = {
   },
 
   // Peso y entrenos
-  logWeight: () => {
-    const kg = num(document.getElementById('kg').value);
+  logWeight: el => {
+    const box = (el && el.closest && el.closest('.wpanel, .fit-log')) || document;
+    const val = id => { const i = box.querySelector('#' + id) || box.querySelector('[data-m=' + id + ']'); const v = i ? num(i.value) : NaN; return isFinite(v) ? v : null; };
+    const kg = val('kg'), fat = val('fatp'), mus = val('musp');
     if (!(kg >= 30 && kg <= 250)) { toast('Pon un peso entre 30 y 250 kg'); return; }
+    if (fat != null && !(fat >= 3 && fat <= 60)) { toast('El % de grasa tiene que estar entre 3 y 60'); return; }
+    if (mus != null && !(mus >= 10 && mus <= 70)) { toast('El % de músculo tiene que estar entre 10 y 70'); return; }
     update(s => {
-      const d = logDate(), same = s.weight.log.find(p => p.d === d);
-      if (same) same.kg = kg; else { s.weight.log.push({ d, kg }); s.weight.log.sort((a, b) => (a.d < b.d ? -1 : 1)); }
+      const d = logDate(), same = s.weight.log.find(p => p.d === d), p = same || { d };
+      p.kg = kg; if (fat != null) p.fat = fat; if (mus != null) p.mus = mus;
+      if (!same) { s.weight.log.push(p); s.weight.log.sort((a, b) => (a.d < b.d ? -1 : 1)); }
       if (s.weight.start == null) s.weight.start = kg;
     });
+    ui.fitLog = null;
+    if (ui.duels) { syncDuels(); render(); }
   },
   starterClaim: () => {
     if (!starterSteps().every(x => x.ok) || S.starterDone) return;
@@ -3870,7 +3998,17 @@ const actions = {
     const q = S.qmPref || { mins: 45, type: 'fuerza' }; ui.qmark = { mins: q.mins, type: qmType(q) }; render();
   },
   qmMins: el => { ui.qmark.mins = +el.dataset.k; render(); },
-  qmType: el => { ui.qmark.type = el.dataset.k; ui.qmark.int = QM_TYPES[el.dataset.k].int; render(); },
+  qmType: el => { ui.qmark.type = el.dataset.k; ui.qmark.intSet = null; ui.qmark.int = qmAll()[el.dataset.k].int; render(); },
+  qmPick: () => { ui.qmark.pick = !ui.qmark.pick; render(); },
+  qmFav: el => { const k = el.dataset.k; update(s => { const f = s.qmFav || []; s.qmFav = f.includes(k) ? f.filter(x => x !== k) : [...f, k]; }, { reward: false }); if ((S.qmFav || []).includes(k)) ui.qmark.type = k; render(); },
+  qmNew: () => {
+    const i = document.getElementById('qm-new'), name = i ? i.value.trim().replace(/\s+/g, ' ') : '';
+    if (!name) { if (i) i.focus(); return; }
+    const k = 'c_' + normTxt(name).replace(/[^a-z0-9]+/g, '').slice(0, 20);
+    update(s => { s.qmCustom = Object.assign({}, s.qmCustom, { [k]: { label: '⭐ ' + name.slice(0, 24), int: guessIntensity(name, []) } }); s.qmFav = [...new Set([...(s.qmFav || []), k])]; }, { reward: false });
+    ui.qmark.type = k; render();
+  },
+  qmRounds: el => { const q = ui.qmark; q.rounds = Math.max(0, Math.min(12, (q.rounds || 0) + (+el.dataset.d))); render(); },
   // Abre la pestaña con el rato y la intensidad de la última vez ya puestos: si es igual, un toque más y listo
   quickTrained: () => { const q = S.qmPref || { mins: 45, type: 'fuerza' }; ui.qmark = { mins: q.mins, type: qmType(q) }; render(); },
   quickEdit: el => { const se = S.sessions.find(x => x.id === el.dataset.id); if (!se) return; ui.qmark = { mins: se.mins, type: qmType({ type: se.qtype, int: se.int }), edit: se.id }; render(); },
@@ -3879,9 +4017,9 @@ const actions = {
     const inp = document.querySelector('.qm-other input'), v = inp ? Math.round(+inp.value) : 0;
     if (v >= 5 && v <= 300) ui.qmark.mins = v;
     const d = logDate(), q = ui.qmark; ui.qmark = null;
-    const t = qmType(q), name = QM_TYPES[t].label.replace(/^\S+ /, '');
-    update(s => { s.qmPref = { mins: q.mins, type: t }; const id = q.edit || uid(); s.sessions = s.sessions.filter(x => x.id !== id); s.sessions.push({ id, d, routine: null, rname: name, ex: {}, mins: q.mins, note: '', activity: name, int: QM_TYPES[t].int, qtype: t, quick: true }); if (!s.train.includes(d)) { s.train.push(d); s.train.sort(); } });
-    if (!q.edit) postFeed('workout', `ha hecho ${q.mins} min de ${name.toLowerCase()}`, 'w:' + d + ':q' + S.sessions.filter(x => x.d === d && x.quick).length);
+    const all = qmAll(), t = qmType(q), name = all[t].label.replace(/^\S+ /, ''), rounds = COMBAT_RE.test(all[t].label) ? Math.min(12, q.rounds || 0) : 0;
+    update(s => { s.qmPref = { mins: q.mins, type: t }; const id = q.edit || uid(); s.sessions = s.sessions.filter(x => x.id !== id); s.sessions.push({ id, d, routine: null, rname: name, ex: {}, mins: q.mins, note: '', activity: name, int: all[t].int, qtype: t, quick: true, ...(rounds ? { rounds } : {}) }); if (!s.train.includes(d)) { s.train.push(d); s.train.sort(); } });
+    if (!q.edit) postFeed('workout', `ha hecho ${q.mins} min de ${name.toLowerCase()}${rounds ? ` · ${rounds} ${rounds === 1 ? 'round' : 'rounds'} de sparring` : ''}`, 'w:' + d + ':q' + S.sessions.filter(x => x.d === d && x.quick).length);
   },
   qmClose: () => { ui.qmark = null; render(); },
   logDay: el => { ui.logDay = +el.dataset.k; render(); if (ui.logDay) toast(`Apuntando para ${dayWord(ui.logDay)}`); },
@@ -4011,24 +4149,30 @@ const actions = {
     toast('🛡️ Escudo listo. Tu racha está protegida');
   },
   duelMetric: el => { ui.duelForm.metric = el.dataset.k; render(); },
+  fitWeeks: el => { const b = document.getElementById('fit-bet'); ui.duelForm.fit = Object.assign({ weeks: 8, parts: ['grasa', 'peso', 'entrenos'], bet: '' }, ui.duelForm.fit, { weeks: +el.dataset.k, bet: b ? b.value : '' }); render(); },
+  fitPart: el => { const b = document.getElementById('fit-bet'); const f = ui.duelForm.fit = Object.assign({ weeks: 8, parts: ['grasa', 'peso', 'entrenos'], bet: '' }, ui.duelForm.fit, { bet: b ? b.value : '' }); const k = el.dataset.k; f.parts = f.parts.includes(k) ? f.parts.filter(x => x !== k) : [...f.parts, k]; render(); },
+  fitLogOpen: el => { ui.fitLog = ui.fitLog === el.dataset.id ? null : el.dataset.id; render(); },
   duelStake: el => { ui.duelForm.stake = +el.dataset.k; render(); },
   challenge: async el => {
     const r = (ui.ranking || []).find(x => x.user_id === el.dataset.id), f = ui.duelForm;
     if (!r || !cloud.user || coins() < f.stake) return;
     el.disabled = true;
-    const { error } = await cloud.client.from('duels').insert({ challenger: cloud.user.id, opponent: r.user_id, challenger_name: S.name, opponent_name: r.name, metric: f.metric, stake: f.stake });
-    if (error) { toast(missingTable(error) ? 'Falta activar los duelos en Supabase' : 'No se pudo enviar el reto'); el.disabled = false; return; }
+    const fit = f.metric === 'forma', betIn = document.getElementById('fit-bet');
+    const cfg = fit ? Object.assign({ weeks: 8, parts: ['grasa', 'peso', 'entrenos'] }, f.fit || {}, { bet: betIn ? betIn.value.trim().slice(0, 60) : '' }) : null;
+    if (fit && !cfg.parts.length) { toast('Elige al menos una cosa que cuente'); el.disabled = false; return; }
+    const { error } = await cloud.client.from('duels').insert(Object.assign({ challenger: cloud.user.id, opponent: r.user_id, challenger_name: S.name, opponent_name: r.name, metric: f.metric, stake: f.stake }, fit ? { config: cfg } : {}));
+    if (error) { toast(missingTable(error) ? 'Falta activar los duelos en Supabase' : fit && (missingColumn(error) || /check|violates/i.test(error.message || '')) ? 'Falta activar los retos de forma en Supabase (supabase/retos_forma.sql)' : 'No se pudo enviar el reto'); el.disabled = false; return; }
     toast(`⚔️ Reto enviado a ${r.name}`); loadDuels();
-    notify(r.user_id, 'duel', `⚔️ ${S.name} te reta a un duelo`, `La semana del lunes ${shortDate(nextMonday())}, a ${DUEL_METRIC[f.metric].desc}${f.stake ? ` con ${f.stake} monedas en juego` : ''}. ¿Aceptas?`);
+    notify(r.user_id, 'duel', fit ? `💪 ${S.name} te reta a ver quién se pone más en forma` : `⚔️ ${S.name} te reta a un duelo`, fit ? `${cfg.weeks} semanas, cuenta: ${cfg.parts.map(k => FIT_PARTS[k].name).join(', ')}${cfg.bet ? `. El que pierda: ${cfg.bet}` : ''}. ¿Aceptas?` : `La semana del lunes ${shortDate(nextMonday())}, a ${DUEL_METRIC[f.metric].desc}${f.stake ? ` con ${f.stake} monedas en juego` : ''}. ¿Aceptas?`);
   },
   acceptDuel: async el => {
     const d = (ui.duels || []).find(x => String(x.id) === el.dataset.id); if (!d) return;
     if (coins() < d.stake) { toast(`Necesitas ${d.stake} monedas para aceptar`); return; }
-    const start = nextMonday(), patch = { status: 'active', start_day: start, end_day: addDays(start, 7), challenger_score: 0, opponent_score: 0 };
+    const start = isFit(d) ? today() : nextMonday(), patch = { status: 'active', start_day: start, end_day: addDays(start, isFit(d) ? fitCfg(d).weeks * 7 : 7), challenger_score: 0, opponent_score: 0 };
     const { error } = await cloud.client.from('duels').update(patch).eq('id', d.id);
     if (error) { toast('No se pudo aceptar'); return; }
-    Object.assign(d, patch); toast(`⚔️ ¡Duelo aceptado! Empieza el lunes ${shortDate(start)}`); syncDuels(); render();
-    notify(d.challenger, 'duel', `⚔️ ${S.name} ha aceptado tu duelo`, `Empieza el lunes ${shortDate(start)} y dura toda la semana.`);
+    Object.assign(d, patch); toast(isFit(d) ? `💪 ¡Reto aceptado! Empieza hoy. Apunta tu peso${fitCfg(d).parts.includes('grasa') ? ' y tu % de grasa' : ''}` : `⚔️ ¡Duelo aceptado! Empieza el lunes ${shortDate(start)}`); syncDuels(); render();
+    notify(d.challenger, 'duel', isFit(d) ? `💪 ${S.name} ha aceptado el reto de forma` : `⚔️ ${S.name} ha aceptado tu duelo`, isFit(d) ? `Empieza hoy y acaba el ${shortDate(addDays(patch.end_day, -1))}. Apunta tu medición de partida.` : `Empieza el lunes ${shortDate(start)} y dura toda la semana.`);
   },
   declineDuel: async el => {
     const d = (ui.duels || []).find(x => String(x.id) === el.dataset.id); if (!d) return;
