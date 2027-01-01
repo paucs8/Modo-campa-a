@@ -1827,3 +1827,14 @@ html[data-tone="aventura"] .rank-hero::before,html[data-tone="aventura"] .rank-h
 .mac-add{display:grid;gap:8px;margin-top:8px}
 .mac-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .mac-nums input{min-width:0}
+
+.fit-goal .inrow .to{align-self:center;opacity:.7}
+.fit-goal .fld{margin:6px 0}
+.fit-goalbox{background:rgba(255,255,255,.06);border-radius:14px;padding:10px;margin:8px 0}
+.fit-time{margin:6px 0 2px}
+.fit-time small{opacity:.75;font-size:12px}
+.mini{height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:4px}
+.mini i{display:block;height:100%;background:#CDE59A;border-radius:3px}
+.mini.them i{background:#F27A2E}
+.fit-table td small.fg{opacity:.5;font-size:11px}
+.fit-table .sin{opacity:.55;font-weight:500}
