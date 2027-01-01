@@ -1764,3 +1764,25 @@ html[data-tone="aventura"] .rank-hero::before,html[data-tone="aventura"] .rank-h
 .qpaste textarea{width:100%;margin:10px 0 8px;font:13px/1.4 ui-monospace,Menlo,monospace;border-radius:12px;padding:10px;border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.7);color:inherit;resize:vertical}
 .qp-steps{margin:4px 0 10px 18px;padding:0}
 .qp-steps li{margin:2px 0}
+
+/* Propósitos de año nuevo */
+.np-panel{background:linear-gradient(160deg,rgba(40,70,110,.55),rgba(20,50,56,.35));}
+.np-head{display:flex;align-items:center;gap:12px}
+.np-head h3{margin:0}
+.np-fw{font-size:30px;line-height:1}
+.np-fw.big{font-size:64px}
+.np-count{margin-left:auto;font-weight:800;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12)}
+.np-list,.np-friends,.np-friends ul{list-style:none;margin:8px 0;padding:0}
+.np-list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.np-list li span{flex:1}
+.np-list li.ok span{text-decoration:line-through;opacity:.65}
+.np-check{width:26px;height:26px;border-radius:8px;border:2px solid currentColor;background:transparent;color:inherit;font-weight:900;flex:0 0 auto;cursor:pointer}
+.np-list li.ok .np-check{background:#F2C14E;border-color:#F2C14E;color:#143238}
+.np-add{display:flex;gap:8px;margin-top:8px}
+.np-add input{flex:1;min-width:0}
+.np-ideas{margin-top:8px}
+.np-sub{display:block;margin-top:14px}
+.np-friend{padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}
+.np-friend ul li{display:flex;gap:8px;font-size:14px;padding:2px 0}
+.np-friend ul li.ok{opacity:.7;text-decoration:line-through}
+.np-dot{width:14px;flex:0 0 auto;text-align:center}

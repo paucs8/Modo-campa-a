@@ -1010,7 +1010,7 @@ async function publishProfile() {
   const xp = totalXP();
   const row = { user_id: cloud.user.id, name: S.name.slice(0, 24), color: S.color, level: levelOf(xp), xp,
     week: mondayKey(), week_xp: weekXP(), streak: activeStreak(), chests_week: chestsThisWeek(), updated_at: new Date().toISOString() };
-  const extras = { photo: S.photo, look: Object.assign({}, S.look, { items: wearing(), avatar: S.avatarUrl || null, wx: { w: mondayKey(), p: Object.entries(xpParts(mondayKey())).sort((a, b) => b[1] - a[1]).slice(0, 8) }, wk: groupMine(), gw: Object.keys(S.groupWins || {}).slice(-30), td: { d: today(), left: Math.max(0, QUEST_NEED - questsDone()), chest: !!(S.daily[today()] || {}).chest, active: activeDays().has(today()) } }) }, prev = { prev_week: lastMondayKey(), prev_week_xp: myPrevWeekXP() };
+  const extras = { photo: S.photo, look: Object.assign({}, S.look, { items: wearing(), avatar: S.avatarUrl || null, wx: { w: mondayKey(), p: Object.entries(xpParts(mondayKey())).sort((a, b) => b[1] - a[1]).slice(0, 8) }, wk: groupMine(), gw: Object.keys(S.groupWins || {}).slice(-30), np: npPub(), td: { d: today(), left: Math.max(0, QUEST_NEED - questsDone()), chest: !!(S.daily[today()] || {}).chest, active: activeDays().has(today()) } }) }, prev = { prev_week: lastMondayKey(), prev_week_xp: myPrevWeekXP() };
   // Si a la tabla le faltan columnas (SQL sin ejecutar), se publica lo que se pueda
   const tries = [[ui.profileExtras, ui.prevCols], [ui.profileExtras, false], [false, false]].filter(([e, p], i, a) => i === 0 || (e !== a[0][0] || p !== a[0][1]));
   let error = null;
@@ -1054,6 +1054,7 @@ async function loadRanking() {
   }
   if (error) { ui.rankingState = missingTable(error) ? 'missing' : 'error'; render(); return; }
   ui.ranking = data; ui.rankingState = 'ok';
+  npScheduleNotify();
   if (!isTyping()) render();
   maybeShowRecap();
 }
@@ -2359,8 +2360,9 @@ const HOME_PANELS = {
   feed: { name: 'Actividad de tus amigos', view: () => viewFeed(3) },
   inv: { name: 'Inventario', view: () => viewInventory() },
   vouchers: { name: 'Invitaciones', view: () => viewMyVouchers(true) },
+  np: { name: 'Propósitos del año', view: () => (npJanuary() ? '' : viewNewYear()) },
 };
-const HOME_DEFAULT = ['daily', 'camps', 'group', 'feed', 'week', 'duels', 'vouchers', 'rank', 'inv'];
+const HOME_DEFAULT = ['daily', 'camps', 'group', 'feed', 'week', 'duels', 'vouchers', 'rank', 'inv', 'np'];
 const homePanels = () => { const saved = (S.homeOrder || []).filter(k => HOME_PANELS[k]); return [...saved, ...HOME_DEFAULT.filter(k => !saved.includes(k))]; };
 /** Reacciones que te han hecho los demás desde la última vez que miraste. */
 function reactsToMe() {
@@ -2379,9 +2381,62 @@ function viewGiftCard() {
   if (!S.giftNew) return '';
   return html`<section class="panel nofold react-card"><div class="rc-txt"><b>${ic('escudo')} Te regalamos un escudo de racha</b><small>Si un día no haces nada, se gasta solo y tu racha sigue.</small></div><button class="btn ghost sm" data-act="giftSeen">Genial</button></section>`;
 }
+
+/* ---------- Propósitos de año nuevo: cada uno escribe los suyos y los ve todo el grupo ---------- */
+const NP_YEAR = () => { const d = new Date(); return d.getMonth() === 11 && d.getDate() >= 26 ? d.getFullYear() + 1 : d.getFullYear(); };
+const npJanuary = () => { const d = new Date(); return d.getMonth() === 0 || (d.getMonth() === 11 && d.getDate() >= 26); };
+const npMine = () => ((S.np || {})[NP_YEAR()] || {}).items || [];
+const npPub = () => ({ y: NP_YEAR(), i: npMine().slice(0, 10).map(x => ({ t: x.t, d: !!x.done })) });
+const NP_IDEAS = ['Entrenar 3 días a la semana', 'Leer 12 libros', 'Ahorrar para un viaje', 'Aprender un idioma', 'Dormir más', 'Correr una carrera', 'Cocinar más en casa', 'Menos móvil'];
+function npOthers() {
+  if (!cloud.user) return [];
+  return (ui.ranking || []).filter(r => r.user_id !== cloud.user.id && r.look && r.look.np && r.look.np.y === NP_YEAR() && (r.look.np.i || []).length);
+}
+function viewNewYear(force) {
+  if (!S.onboarded) return '';
+  const y = NP_YEAR(), mine = npMine(), others = npOthers();
+  if (!force && !npJanuary() && !mine.length && !others.length) return '';
+  const done = mine.filter(x => x.done).length;
+  const otherList = others.map(r => `<li class="np-friend"><b>${esc(r.name)}</b><ul>${r.look.np.i.map(x => `<li class="${x.d ? 'ok' : ''}"><span class="np-dot">${x.d ? '✓' : '•'}</span>${esc(x.t)}</li>`).join('')}</ul></li>`).join('');
+  const mates = cloud.user ? (ui.ranking || []).filter(r => r.user_id !== cloud.user.id) : [];
+  const missing = mates.filter(r => !others.some(o => o.user_id === r.user_id)).map(r => r.name);
+  return html`<section class="panel np-panel"><div class="np-head"><span class="np-fw">🎆</span><div><span class="label">Año nuevo</span><h3>Propósitos ${y}</h3></div>${mine.length ? `<span class="np-count num">${done}/${mine.length}</span>` : ''}</div>
+    <p class="hint">${mine.length ? 'Los ve todo el grupo. Márcalos cuando los cumplas.' : '¿Qué te propones este año? Lo verá todo el grupo, y tú los suyos.'}</p>
+    ${mine.length ? `<ul class="np-list">${mine.map(x => `<li class="${x.done ? 'ok' : ''}"><button class="np-check" data-act="npToggle" data-id="${x.id}" aria-pressed="${!!x.done}" aria-label="Cumplido">${x.done ? '✓' : ''}</button><span>${esc(x.t)}</span><button class="lnk" data-act="deleteNp" data-id="${x.id}">${ui.armed === 'np:' + x.id ? '¿Quitar?' : '✕'}</button></li>`).join('')}</ul>` : ''}
+    ${mine.length < 10 ? html`<form class="np-add" data-form="np"><input name="t" maxlength="80" placeholder="${mine.length ? 'Otro propósito…' : 'Ej: correr una media maratón'}" autocomplete="off"><button class="btn primary">Añadir</button></form>
+      ${!mine.length ? `<div class="chips np-ideas">${NP_IDEAS.map(t => `<button class="chip-btn" data-act="npIdea" data-k="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}` : ''}
+    ${others.length ? `<span class="label np-sub">Los del grupo</span><ul class="np-friends">${otherList}</ul>` : ''}
+    ${missing.length && (mine.length || others.length) ? `<small class="hint">Faltan por escribir: ${esc(missing.join(', '))}</small>` : ''}</section>`;
+}
+function viewNewYearSheet() {
+  const y = NP_YEAR();
+  if (!S.onboarded || !npJanuary() || (S.npSeen || {})[y] || npMine().length || ui.qmark || ui.qlog || ui.startPick || ui.exZoom) return '';
+  const others = npOthers();
+  return html`<div class="sheet-bg" data-act="npSheetClose"></div><section class="sheet coop-sheet np-sheet" role="dialog" aria-label="Propósitos de año nuevo"><div class="sheet-grip"></div>
+    <div class="coop-hero np-fw big">🎆</div><span class="label">Feliz ${y}</span><h3>¿Qué te propones este año?</h3>
+    <p>Hay un apartado nuevo en el inicio para escribir tus propósitos. Los verá todo el grupo, y tú los suyos.</p>
+    ${others.length ? `<p class="hint">${esc(others.map(r => r.name).slice(0, 3).join(', '))}${others.length > 3 ? ' y más' : ''} ya ${others.length === 1 ? 'ha escrito los suyos' : 'han escrito los suyos'}.</p>` : ''}
+    <div class="edit-row"><button class="btn primary wide" data-act="npGo">Escribir los míos</button><button class="btn ghost" data-act="npSheetClose">Luego</button></div></section>`;
+}
+let npTimer = null;
+/** La primera vez que alguien escribe sus propósitos, les llega un aviso a los demás (un minuto después, por si añade más). */
+function npScheduleNotify() {
+  const y = NP_YEAR();
+  if ((S.npNotified || {})[y] || !npMine().length) return;
+  clearTimeout(npTimer);
+  npTimer = setTimeout(async () => {
+    if ((S.npNotified || {})[y] || !cloud.user || !npMine().length) return;
+    await publishProfile();
+    const mates = (ui.ranking || []).filter(r => r.user_id !== cloud.user.id);
+    if (!mates.length) return;
+    const n = npMine().length;
+    mates.forEach(r => notify(r.user_id, 'invite', `🎆 ${S.name || 'Alguien'} ha escrito sus propósitos para ${y}`, `${n === 1 ? 'Tiene 1 propósito' : `Tiene ${n} propósitos`}. Entra a verlos y escribe los tuyos.`));
+    update(s => { s.npNotified = Object.assign({}, s.npNotified, { [y]: true }); }, { reward: false });
+  }, 60000);
+}
 function viewHome() {
   const list = homePanels();
-  return viewCoopInvites() + viewInstallCard() + viewHero() + viewGiftCard() + viewReactCard() + viewStarter() + viewPushCard() + list.map(k => HOME_PANELS[k].view()).join('')
+  return viewCoopInvites() + viewInstallCard() + viewHero() + (npJanuary() ? viewNewYear() : '') + viewGiftCard() + viewReactCard() + viewStarter() + viewPushCard() + list.map(k => HOME_PANELS[k].view()).join('')
     + (ui.sortHome ? html`<section class="panel nofold porder"><h3>Orden del inicio <span class="label">Toca las flechas</span></h3>
       <ol>${list.map((k, i) => `<li><span>${HOME_PANELS[k].name}</span><span class="pbtns"><button class="icon-b" data-act="homeMove" data-k="${k}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir">↑</button><button class="icon-b" data-act="homeMove" data-k="${k}" data-d="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="Bajar">↓</button></span></li>`).join('')}</ol>
       <div class="edit-row">${when(S.homeOrder, '<button class="btn ghost sm" data-act="homeReset">Orden de siempre</button>')}<button class="btn primary sm" data-act="sortHome">Listo</button></div></section>`
@@ -3404,7 +3459,7 @@ function render() {
   nav.hidden = false;
   const appEl = document.getElementById('app'), oldImgs = keepImages(appEl);
   const main = campaign ? viewCampaign(campaign) : ui.view === 'shop' ? viewShop() : ui.view === 'ranking' ? viewRanking() : ui.view === 'profile' ? viewProfile() : ui.view === 'player' ? viewPlayer() : ui.view === 'ideas' ? viewIdeas() : ui.view.startsWith('rt:') && S.routines.some(r => 'rt:' + r.id === ui.view) ? viewRoutinePage(S.routines.find(r => 'rt:' + r.id === ui.view)) : viewHome();
-  const htmlApp = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.qmark ? viewQuickMark() : '') + (ui.exZoom ? viewExZoom() : '') + viewCoopSheet() + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
+  const htmlApp = viewTop() + viewLogBanner() + viewAccount() + main + (ui.exStats ? viewExerciseStats() : '') + (ui.qlog ? viewQuickLog() : '') + (ui.qmark ? viewQuickMark() : '') + (ui.exZoom ? viewExZoom() : '') + (viewCoopSheet() || viewNewYearSheet()) + (ui.startPick ? viewStartPicker() : '') + (ui.routineTpl ? viewRoutineTpl() : '')
     + `<datalist id="ex-list">${COMMON_EXERCISES.map(n => `<option value="${n}">`).join('')}</datalist>`;
   const htmlNav = viewNav();
   // Si no ha cambiado nada visible, no se toca la pantalla: al entrar llegan muchos datos seguidos
@@ -4074,6 +4129,19 @@ const actions = {
     fillFromPaste(ui.qlog, p); ui.qlog.paste = false; render();
     toast(`Rellenado: ${p.exs.length} ${p.exs.length === 1 ? 'ejercicio' : 'ejercicios'}. Revísalo y dale a Guardar`);
   },
+  npToggle: el => {
+    let hit = null;
+    update(s => { const it = ((s.np || {})[NP_YEAR()] || {}).items || []; const x = it.find(i => i.id === el.dataset.id); if (x) { x.done = !x.done; x.at = Date.now(); if (x.done) hit = x; } }, { reward: false });
+    if (hit) { toast('🎉 ¡Propósito cumplido!'); postFeed('campaign', `ha cumplido un propósito de ${NP_YEAR()}: ${hit.t}`, 'np:' + hit.id); }
+  },
+  deleteNp: el => {
+    const id = el.dataset.id;
+    if (ui.armed !== 'np:' + id) { ui.armed = 'np:' + id; render(); return; }
+    ui.armed = null; update(s => { const b = (s.np || {})[NP_YEAR()]; if (b) b.items = b.items.filter(i => i.id !== id); }, { reward: false });
+  },
+  npIdea: el => { const f = document.querySelector('[data-form=np] [name=t]'); if (f) { f.value = el.dataset.k; f.focus(); } },
+  npSheetClose: () => update(s => { s.npSeen = Object.assign({}, s.npSeen, { [NP_YEAR()]: true }); }, { reward: false }),
+  npGo: () => { update(s => { s.npSeen = Object.assign({}, s.npSeen, { [NP_YEAR()]: true }); }, { reward: false }); ui.view = 'home'; render(); const f = document.querySelector('[data-form=np] [name=t]'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => f.focus(), 350); } },
   qDay: el => { ui.qlog.day = +el.dataset.k; render(); },
   qMode: () => { Object.assign(ui.qlog, { mode: 'activity', routine: null, ex: Object.fromEntries(Object.entries(ui.qlog.ex).filter(([k]) => k[0] === 'n')), skip: {} }); render(); },
   qRoutine: el => {
@@ -4281,6 +4349,14 @@ function mergeProgress(cur, inc) {
   return cur;
 }
 const forms = {
+  np: (f, F) => {
+    const t = F.t.value.trim().replace(/\s+/g, ' ');
+    if (!t) { F.t.focus(); return; }
+    const y = NP_YEAR();
+    update(s => { s.np = s.np || {}; const b = s.np[y] = s.np[y] || { items: [] }; if (b.items.length < 10 && !b.items.some(i => normTxt(i.t) === normTxt(t))) b.items.push({ id: uid(), t: t.slice(0, 80), done: false, at: Date.now() }); s.npSeen = Object.assign({}, s.npSeen, { [y]: true }); }, { reward: false });
+    npScheduleNotify();
+    const i = document.querySelector('[data-form=np] [name=t]'); if (i) i.focus();
+  },
   onboard: (f, F) => {
     const name = F.n.value.trim();
     if (!name) { F.n.focus(); return; }
