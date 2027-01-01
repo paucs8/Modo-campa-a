@@ -4362,6 +4362,7 @@ const forms = {
     if (!name) { F.n.focus(); return; }
     update(s => {
       s.name = name.slice(0, 24); s.onboarded = true;
+      s.npSeen = Object.assign({}, s.npSeen, { [NP_YEAR()]: true });   // quien acaba de llegar ya lo ve en el inicio, sin ventana
       s.campaigns = s.campaigns.filter(c => ui.onboardCamps[c.id] !== false);
       TEMPLATES.filter(t => ui.onboardCamps[t.key] && !s.campaigns.some(c => c.tpl === t.key)).forEach(t => s.campaigns.push(fromTemplate(t)));
     }, { reward: false });
