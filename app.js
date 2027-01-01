@@ -1338,6 +1338,133 @@ function syncDuels() {
   });
 }
 
+/* ---------- Retos de forma en grupo: varios a la vez, cada uno con sus objetivos ---------- */
+const FG_COLORS = ['#CDE59A', '#F27A2E', '#8FC7E8', '#F2C14E', '#E58FD0', '#9DE0C8', '#FF9A7A', '#B7A6FF', '#E8E3D5', '#7FD67F', '#F5B2B2', '#6FB5FF'];
+const fgShim = g => ({ id: g.id, start_day: g.start_day, end_day: g.end_day, config: g.config, status: 'active' });
+const fgMine = G => cloud.user && G.entries.find(e => e.user_id === cloud.user.id);
+const fgIn = G => G.entries.filter(e => e.status === 'in');
+const fgJoinOpen = g => g.status === 'active' && today() < addDays(g.start_day, 14) && today() < g.end_day;
+async function loadFitGroups() {
+  if (!cloud.user) return;
+  const { data: gs, error } = await cloud.client.from('fit_groups').select('*').order('created_at', { ascending: false }).limit(20);
+  if (error) { ui.fitGroupsState = missingTable(error) ? 'missing' : 'error'; return; }
+  const ids = (gs || []).map(g => g.id); let ents = [];
+  if (ids.length) { const r = await cloud.client.from('fit_entries').select('*').in('group_id', ids); ents = r.data || []; }
+  ui.fitGroups = (gs || []).map(g => ({ g, entries: ents.filter(e => e.group_id === g.id) })); ui.fitGroupsState = 'ok';
+  syncFitGroups();
+  if (!isTyping()) render();
+}
+let fgTimer = null;
+function listenFitGroups() {
+  if (cloud.fgChannel) cloud.client.removeChannel(cloud.fgChannel);
+  const again = () => { clearTimeout(fgTimer); fgTimer = setTimeout(loadFitGroups, 500); };
+  cloud.fgChannel = cloud.client.channel('fitgroups')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'fit_groups' }, again)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'fit_entries' }, again).subscribe();
+}
+function syncFitGroups() {
+  if (!cloud.user || !ui.fitGroups) return;
+  ui.fitGroups.forEach(G => {
+    const g = G.g, me = fgMine(G);
+    if (!me || me.status !== 'in' || g.status === 'cancelled' || today() < g.start_day) return;
+    const d = fgShim(g), pub = fitPublic(d);
+    if (today() < g.end_day && (me.score !== pub.pts || JSON.stringify(me.data || {}) !== JSON.stringify(pub))) {
+      me.score = pub.pts; me.data = pub;
+      cloud.client.from('fit_entries').update({ score: pub.pts, data: pub, updated_at: new Date().toISOString() }).eq('group_id', g.id).eq('user_id', cloud.user.id).then(() => {});
+    }
+    if (today() >= g.end_day && !(S.fitSettled || {})[g.id]) {
+      const ins = fgIn(G), top = Math.max(...ins.map(e => e.score)), winners = ins.filter(e => e.score === top);
+      const won = winners.length === 1 && winners[0].user_id === cloud.user.id, lost = me.score < top;
+      const place = 1 + ins.filter(e => e.score > me.score).length;
+      S.fitSettled = Object.assign({}, S.fitSettled, { [g.id]: place });
+      if (g.stake && (won || lost)) S.coinLog.push({ id: uid(), d: today(), amount: won ? g.stake * (ins.length - 1) : -g.stake, note: `Reto «${g.config.name || 'de forma'}»` });
+      persist();
+      if (g.status === 'active') cloud.client.from('fit_groups').update({ status: 'finished' }).eq('id', g.id).then(() => {});
+      const bet = g.config.bet ? ` · ${g.config.bet}` : '';
+      setTimeout(() => toast(won ? `🏆 ¡Has ganado el reto «${g.config.name || 'de forma'}»!${g.stake ? ` +${g.stake * (ins.length - 1)} monedas` : ''}` : `Reto «${g.config.name || 'de forma'}» acabado: has quedado ${place}º${bet}`), 1500);
+      if (won) postFeed('duel', `ha ganado el reto «${g.config.name || 'de forma'}» entre ${ins.length} (${me.score}% de sus objetivos)${bet}`, 'fg:' + g.id);
+    }
+  });
+}
+function fitChartMulti(list) {
+  const all = list.flatMap(x => x.s || []); if (all.length < 2) return '';
+  const days = all.map(p => dayNum(p[0])), d0 = Math.min(...days), d1 = Math.max(d0 + 1, ...days);
+  const hi = Math.max(10, ...all.map(p => p[1])), W = 300, H = 100;
+  const X = k => 6 + (dayNum(k) - d0) / (d1 - d0) * (W - 12), Y = y => H - 8 - y / hi * (H - 16);
+  return `<svg class="fit-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line class="zero" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/>${list.map(x => x.s && x.s.length ? `<polyline style="stroke:${x.color};${x.me ? 'stroke-width:4' : 'opacity:.85'}" points="${x.s.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}"/>` : '').join('')}</svg>`;
+}
+function fgPartsTable(parts, partsData, mine) {
+  return `<table class="fit-table one"><tbody>${parts.map(k => { const p = (partsData || {})[k];
+    const pctv = p ? (mine ? Math.round(p.pct * 100) : p.pct) : 0;
+    const cell = !p ? '–' : p.skip ? `<span class="sin">No cuenta</span><small class="fg">Ya ${mine ? 'estás' : 'está'} en su rango de peso</small>` : p.ok ? `${pctv}%<small>${esc(p.txt || '')}</small><small class="fg">Meta: ${esc(p.goal || '')}</small><div class="mini"><i style="width:${pctv}%"></i></div>` : '<span class="sin">sin medir</span>';
+    return `<tr><th>${FIT_PARTS[k].name}</th><td>${cell}</td></tr>`; }).join('')}</tbody></table>`;
+}
+function viewFitGroupCard(G) {
+  const g = G.g, c = fitCfg(g), parts = c.parts, me = fgMine(G), meId = cloud.user.id;
+  const who = id => (ui.ranking || []).find(r => r.user_id === id) || { user_id: id, name: (g.names || {})[id] || '?', color: '#C7B5FF' };
+  const dur = `del ${shortDate(g.start_day)} al ${shortDate(addDays(g.end_day, -1))}`;
+  const title = esc(c.name || 'Reto de forma');
+  const bet = c.bet ? `<p class="fit-bet">🍽️ El que pierda: <b>${esc(c.bet)}</b></p>` : '';
+  const stake = g.stake ? `${coinBadge(g.stake)} cada uno · el que gane se lo lleva todo` : 'Sin monedas, solo el orgullo';
+  if (g.status === 'cancelled') return '';
+  if ((!me || me.status === 'out') && fgJoinOpen(g) && (!me || ui.fgRejoin === g.id)) {
+    const from = who(g.created_by).name, others = g.members.filter(id => id !== meId).map(id => who(id).name);
+    return html`<li class="duel pending fit"><div class="duel-h"><span class="pill">💪 Reto en grupo</span><small>${g.members.length} personas</small></div>
+      <h4 class="fg-t">${title}</h4><p><b>${esc(from)}</b> te invita a un reto de forma con ${esc(others.join(', '))}, ${dur}. Cada uno con sus objetivos: <b>${parts.map(k => FIT_PARTS[k].name.toLowerCase()).join(', ')}</b>. Gana quien cumpla más % de los suyos.</p>
+      <span class="label">Tus objetivos</span>${fitGoalForm(parts, (S.fitGoals || {})[g.id])}${bet}<small class="hint">${stake}</small>
+      <div class="edit-row"><button class="btn primary" data-act="fgJoin" data-id="${g.id}">Me apunto</button><button class="btn ghost" data-act="fgOut" data-id="${g.id}">No, gracias</button></div></li>`;
+  }
+  if (!me || me.status === 'out') return '';
+  const d = fgShim(g), mySc = fitScore(d), myPub = fitPublic(d), over = today() >= g.end_day;
+  const rows = g.members.map((id, i) => { const e = G.entries.find(x => x.user_id === id), isMe = id === meId;
+    return { id, i, isMe, e, score: isMe ? mySc.pts : e && e.status === 'in' ? e.score : null, data: isMe ? myPub : e && e.data, status: e ? e.status : 'invited' }; })
+    .filter(r => r.status !== 'out').sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const colorOf = r => FG_COLORS[r.i % FG_COLORS.length];
+  const elapsed = clamp01((dayNum(today()) - dayNum(g.start_day)) / Math.max(1, dayNum(g.end_day) - dayNum(g.start_day)));
+  const left = Math.max(0, dayNum(g.end_day) - dayNum(today()));
+  const status = over ? 'Acabado' : left <= 1 ? 'Último día' : left > 60 ? `Quedan ${Math.round(left / 7)} semanas` : `Quedan ${left} días`;
+  const goal = fitGoal(d), open = ui.fgOpen && ui.fgOpen[g.id];
+  const board = rows.map((r, n) => { const p = who(r.id), joined = r.status === 'in';
+    return `<li class="fg-row ${r.isMe ? 'me' : ''}"><button class="fg-line" data-act="fgOpen" data-id="${g.id}" data-k="${r.id}" ${joined ? '' : 'disabled'}><span class="fg-pos num">${joined ? n + 1 : '·'}</span>${avatar(p)}<span class="fg-name"><b>${r.isMe ? 'Tú' : esc(p.name)}</b>${joined ? `<div class="mini"><i style="width:${r.score || 0}%;background:${colorOf(r)}"></i></div>` : '<small>Aún no se ha apuntado</small>'}</span><b class="num fg-pct">${joined ? (r.score || 0) + '%' : ''}</b></button>
+      ${open === r.id && joined ? fgPartsTable(parts, r.isMe ? mySc.parts : (r.data || {}).parts, r.isMe) : ''}</li>`; }).join('');
+  const logForm = ui.fitLog === String(g.id) ? html`<div class="fit-log"><div class="inrow"><input data-m="kg" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Peso hoy (kg)" value="${lastKg() ?? ''}">${parts.includes('grasa') ? `<input data-m="fatp" type="number" inputmode="decimal" step="0.1" placeholder="% grasa">` : ''}${parts.includes('musculo') ? `<input data-m="musp" type="number" inputmode="decimal" step="0.1" placeholder="% músculo">` : ''}</div>
+      <button class="btn primary wide" data-act="logWeight">Guardar medición</button><small class="hint">Mídete siempre igual (misma báscula, por la mañana y en ayunas).</small></div>` : '';
+  const needMeasure = !over && goal && parts.some(k => ['peso', 'grasa', 'musculo'].includes(k) && mySc.parts[k] && !mySc.parts[k].ok);
+  const goalForm = (!goal || ui.fitGoalEdit === String(g.id)) && fitGoalEditable(d) ? html`<div class="fit-goalbox"><span class="label">Tus objetivos</span>${fitGoalForm(parts, goal)}<button class="btn primary wide" data-act="fgGoalSave" data-id="${g.id}">Guardar objetivos</button></div>` : '';
+  return html`<li class="duel fit fg ${over ? 'over' : ''}"><div class="duel-h"><span class="pill">💪 Reto en grupo</span><small>${status}</small></div>
+    <h4 class="fg-t">${title}</h4>
+    <div class="fit-time"><div class="mini"><i style="width:${elapsed * 100}%"></i></div><small>Llevas el ${Math.round(elapsed * 100)}% del tiempo · ${dur}</small></div>
+    ${fitChartMulti(rows.filter(r => r.status === 'in').map(r => ({ s: (r.data || {}).s, color: colorOf(r), me: r.isMe })))}
+    <ul class="fg-board">${board}</ul><small class="hint">Toca a alguien para ver cómo va en cada apartado.</small>
+    ${goalForm}
+    ${needMeasure ? `<p class="fit-warn">Te falta la medición de partida. Apúntala cuanto antes.</p>` : ''}
+    ${over ? '' : `<div class="edit-row"><button class="btn ${needMeasure ? 'primary' : 'ghost'}" data-act="fitLogOpen" data-id="${g.id}">${ui.fitLog === String(g.id) ? 'Cerrar' : '📏 Apuntar medición'}</button>${goal && fitGoalEditable(d) ? `<button class="btn ghost" data-act="fitGoalOpen" data-id="${g.id}">${ui.fitGoalEdit === String(g.id) ? 'Cerrar' : 'Cambiar objetivos'}</button>` : ''}</div>`}${logForm}
+    <details class="fit-rules"><summary>¿Cómo se puntúa?</summary><ul class="fit-how">${parts.map(k => `<li><b>${FIT_PARTS[k].name}:</b> ${FIT_PARTS[k].how}</li>`).join('')}</ul><small class="hint">Cada apartado va de 0 a 100% de tus objetivos y la nota es la media. Pasarte no da más. Los objetivos se pueden ajustar la primera semana y te puedes apuntar durante las dos primeras.</small></details>
+    ${bet}<small class="hint">${stake} · solo se comparten los cambios, no los kilos</small>
+    ${g.created_by === meId && !over ? `<button class="btn ghost sm" data-act="deleteFitGroup" data-id="${g.id}">${ui.armed === 'fg:' + g.id ? '¿Cancelar el reto para todos?' : 'Cancelar reto'}</button>` : ''}</li>`;
+}
+function viewFitNew() {
+  const f = ui.fitNew = Object.assign(FIT_DEF(), { name: '', members: [], stake: 0 }, ui.fitNew), have = coins();
+  const mates = (ui.ranking || []).filter(r => r.user_id !== cloud.user.id);
+  return html`<section class="panel duel-form fg-new"><div class="edit-row spread"><h3>💪 Reto de forma en grupo</h3><button class="btn ghost" data-act="fgNewClose">Cerrar</button></div>
+    <label class="fld"><span>Nombre del reto</span><input id="fg-name" maxlength="40" value="${esc(f.name)}" placeholder="Ej: Operación verano"></label>
+    <span class="label">¿Quién se apunta?</span><div class="chips">${mates.map(r => `<button class="chip-btn" data-act="fgMember" data-k="${esc(r.user_id)}" aria-pressed="${f.members.includes(r.user_id)}">${avatar(r)} ${esc(r.name)}</button>`).join('')}</div>
+    <span class="label">Duración</span><div class="chips">${FIT_WEEKS.map(w => `<button class="chip-btn" data-act="fgWeeks" data-k="${w}" aria-pressed="${!f.end && f.weeks === w}">${w} semanas</button>`).join('')}</div>
+    <label class="fld"><span>O hasta una fecha</span><input id="fit-end" type="date" min="${addDays(today(), 14)}" max="${addDays(today(), 366)}" value="${esc(f.end || '')}"></label>
+    <span class="label">Qué cuenta</span><div class="chips">${Object.entries(FIT_PARTS).map(([k, p]) => `<button class="chip-btn" data-act="fgPart" data-k="${k}" aria-pressed="${f.parts.includes(k)}">${p.name}</button>`).join('')}</div>
+    <span class="label">Tus objetivos</span>${fitGoalForm(f.parts, f.g)}<small class="hint">Los demás ponen los suyos al apuntarse.</small>
+    <label class="fld"><span>El que pierda… (opcional)</span><input id="fit-bet" maxlength="60" value="${esc(f.bet)}" placeholder="Ej: paga la cena"></label>
+    <span class="label">Monedas que pone cada uno</span><div class="chips">${DUEL_STAKES.map(v => `<button class="chip-btn" data-act="fgStake" data-k="${v}" aria-pressed="${f.stake === v}" ${v > have ? 'disabled' : ''}>${v ? v + ' monedas' : 'Nada'}</button>`).join('')}</div>
+    <button class="btn primary wide" data-act="fgCreate">Crear reto${f.members.length ? ` con ${f.members.length + 1} personas` : ''}</button></section>`;
+}
+function fgCapture() {
+  const f = ui.fitNew = Object.assign(FIT_DEF(), { name: '', members: [], stake: 0 }, ui.fitNew), box = document.querySelector('.fg-new');
+  if (!box) return f;
+  const v = sel => { const i = box.querySelector(sel); return i ? i.value : null; };
+  const n = v('#fg-name'), b = v('#fit-bet'), e = v('#fit-end'); if (n != null) f.name = n; if (b != null) f.bet = b; if (e != null) f.end = e;
+  box.querySelectorAll('[data-g]').forEach(i => { f.g[i.dataset.g] = i.value; });
+  return f;
+}
 /* ---------- Invitaciones: gastas monedas y un amigo te invita a algo de verdad ---------- */
 const INVITES = [
   { key: 'cafe', ico: '☕', name: 'Un café', verb: 'a un café', cost: 500 },
@@ -1623,7 +1750,7 @@ async function startSync(user, { fresh = false } = {}) {
   listenRemote();
   listenRanking();
   listenFeed(); loadFeed();
-  listenDuels(); loadDuels();
+  listenDuels(); loadDuels(); listenFitGroups(); loadFitGroups();
   listenShared(); loadShared();
   listenVouchers(); loadVouchers();
   useShields();
@@ -2278,13 +2405,16 @@ function viewInviteShop(have) {
 function viewDuels() {
   if (!cloud.user || !ui.duels || ui.duelsState !== 'ok') return '';
   const recent = ui.duels.filter(d => d.status === 'pending' || d.status === 'active' || (d.status === 'finished' && today() < addDays(d.end_day, 3)));
+  const groups = (ui.fitGroups || []).filter(G => G.g.status !== 'cancelled' && today() < addDays(G.g.end_day, 5)).map(viewFitGroupCard).join('');
+  const newBtn = ui.fitGroupsState === 'missing' ? '' : ui.fitNew ? viewFitNew() : `<button class="btn ghost wide fg-newbtn" data-act="fgNew">💪 Reto de forma en grupo</button>`;
+  if (groups || ui.fitNew) return html`<section class="duels"><div class="edit-row spread"><h2 class="sec-t">Duelos y retos</h2></div><ul class="duel-list">${groups}${recent.map(viewDuelCard).join('')}</ul>${newBtn}</section>`;
   if (!recent.length) {
     const others = (ui.ranking || []).filter(r => r.user_id !== cloud.user.id).slice(0, 8);
     if (!others.length) return '';
     return html`<section class="duels duel-teaser"><div class="edit-row spread"><h2 class="sec-t">Duelos</h2></div><p class="hint">Reta a alguien a ver quién saca más XP o más entrenos esta semana. Os podéis jugar monedas.</p>
-      <div class="chips">${others.map(o => `<button class="chip-btn" data-act="openPlayer" data-duel="1" data-id="${esc(o.user_id)}">${avatar(o)}${ic('duelo')} ${esc(o.name)}</button>`).join('')}</div></section>`;
+      <div class="chips">${others.map(o => `<button class="chip-btn" data-act="openPlayer" data-duel="1" data-id="${esc(o.user_id)}">${avatar(o)}${ic('duelo')} ${esc(o.name)}</button>`).join('')}</div>${newBtn}</section>`;
   }
-  return html`<section class="duels"><div class="edit-row spread"><h2 class="sec-t">Duelos</h2></div><ul class="duel-list">${recent.map(viewDuelCard)}</ul></section>`;
+  return html`<section class="duels"><div class="edit-row spread"><h2 class="sec-t">Duelos</h2></div><ul class="duel-list">${recent.map(viewDuelCard).join('')}</ul>${newBtn}</section>`;
 }
 
 const FIT_DEF = () => ({ weeks: 8, end: '', parts: ['peso', 'grasa', 'musculo', 'entrenos', 'cardio'], bet: '', g: {} });
@@ -4069,7 +4199,9 @@ const actions = {
       if (s.weight.start == null) s.weight.start = kg;
     });
     ui.fitLog = null;
-    if (ui.duels) { syncDuels(); render(); }
+    if (ui.duels) syncDuels();
+    if (ui.fitGroups) syncFitGroups();
+    render();
   },
   starterClaim: () => {
     if (!starterSteps().every(x => x.ok) || S.starterDone) return;
@@ -4285,6 +4417,44 @@ const actions = {
   fitWeeks: el => { const f = captureFitForm(); f.weeks = +el.dataset.k; f.end = ''; render(); },
   fitGoalChip: el => { const box = el.closest('.fit-goal'), h = box && box.querySelector(`input[type=hidden][data-g="${el.dataset.k}"]`); if (h) h.value = el.dataset.v; box.querySelectorAll(`[data-act=fitGoalChip][data-k="${el.dataset.k}"]`).forEach(b => b.setAttribute('aria-pressed', String(b === el))); },
   fitPart: el => { const f = captureFitForm(); const k = el.dataset.k; f.parts = f.parts.includes(k) ? f.parts.filter(x => x !== k) : Object.keys(FIT_PARTS).filter(x => x === k || f.parts.includes(x)); render(); },
+  fgNew: () => { ui.fitNew = {}; render(); const n = document.getElementById('fg-name'); if (n) n.focus(); },
+  fgNewClose: () => { ui.fitNew = null; render(); },
+  fgMember: el => { const f = fgCapture(), k = el.dataset.k; f.members = f.members.includes(k) ? f.members.filter(x => x !== k) : [...f.members, k].slice(0, 11); render(); },
+  fgWeeks: el => { const f = fgCapture(); f.weeks = +el.dataset.k; f.end = ''; render(); },
+  fgPart: el => { const f = fgCapture(), k = el.dataset.k; f.parts = f.parts.includes(k) ? f.parts.filter(x => x !== k) : Object.keys(FIT_PARTS).filter(x => x === k || f.parts.includes(x)); render(); },
+  fgStake: el => { const f = fgCapture(); f.stake = +el.dataset.k; render(); },
+  fgCreate: async el => {
+    const f = fgCapture();
+    if (!f.members.length) { toast('Elige al menos a una persona'); return; }
+    if (!f.parts.length) { toast('Elige al menos una cosa que cuente'); return; }
+    if (f.end && f.end < addDays(today(), 14)) { toast('La fecha tiene que ser de aquí a 2 semanas como mínimo'); return; }
+    if (coins() < f.stake) { toast(`Necesitas ${f.stake} monedas`); return; }
+    const rg = readFitGoal(document.querySelector('.fg-new .fit-goal'), f.parts); if (rg.err) { toast(rg.err); return; }
+    el.disabled = true;
+    const members = [cloud.user.id, ...f.members], names = {}; members.forEach(id => { names[id] = id === cloud.user.id ? S.name : ((ui.ranking || []).find(r => r.user_id === id) || {}).name || ''; });
+    const config = { name: (f.name || '').trim().slice(0, 40) || 'Reto de forma', parts: f.parts, weeks: f.weeks, bet: (f.bet || '').trim().slice(0, 60), ...(f.end ? { end: f.end } : {}) };
+    const start = today(), end = fitEndFor(config, start);
+    const { data: g, error } = await cloud.client.from('fit_groups').insert({ created_by: cloud.user.id, members, names, config, stake: f.stake, start_day: start, end_day: end }).select('*').single();
+    if (error) { toast(missingTable(error) ? 'Falta activar los retos en grupo en Supabase (supabase/retos_grupo.sql)' : 'No se pudo crear el reto'); el.disabled = false; return; }
+    update(s => { s.fitGoals = Object.assign({}, s.fitGoals, { [g.id]: rg.g }); }, { reward: false });
+    await cloud.client.from('fit_entries').insert({ group_id: g.id, user_id: cloud.user.id, status: 'in' });
+    ui.fitNew = null; toast(`💪 Reto «${config.name}» creado`); loadFitGroups();
+    f.members.forEach(id => notify(id, 'duel', `💪 ${S.name} te invita al reto «${config.name}»`, `Reto de forma entre ${members.length} hasta el ${shortDate(addDays(end, -1))}. Cada uno con sus objetivos. ¿Te apuntas?`));
+  },
+  fgJoin: async el => {
+    const G = (ui.fitGroups || []).find(x => x.g.id === el.dataset.id); if (!G) return;
+    if (coins() < G.g.stake) { toast(`Necesitas ${G.g.stake} monedas para apuntarte`); return; }
+    const rg = readFitGoal(el.closest('.duel').querySelector('.fit-goal'), fitCfg(G.g).parts); if (rg.err) { toast(rg.err); return; }
+    update(s => { s.fitGoals = Object.assign({}, s.fitGoals, { [G.g.id]: rg.g }); }, { reward: false });
+    const { error } = await cloud.client.from('fit_entries').upsert({ group_id: G.g.id, user_id: cloud.user.id, status: 'in', updated_at: new Date().toISOString() });
+    if (error) { toast('No se pudo apuntar'); return; }
+    ui.fgRejoin = null; toast('💪 ¡Dentro! Apunta tu medición de partida'); loadFitGroups();
+    notify(G.g.created_by, 'duel', `💪 ${S.name} se ha apuntado a «${fitCfg(G.g).name}»`, 'Ya sois uno más en el reto.');
+  },
+  fgOut: async el => { const { error } = await cloud.client.from('fit_entries').upsert({ group_id: el.dataset.id, user_id: cloud.user.id, status: 'out', updated_at: new Date().toISOString() }); if (error) toast('No se pudo'); else loadFitGroups(); },
+  fgOpen: el => { ui.fgOpen = Object.assign({}, ui.fgOpen); ui.fgOpen[el.dataset.id] = ui.fgOpen[el.dataset.id] === el.dataset.k ? null : el.dataset.k; render(); },
+  fgGoalSave: el => { const G = (ui.fitGroups || []).find(x => x.g.id === el.dataset.id); if (!G) return; const rg = readFitGoal(el.closest('.duel').querySelector('.fit-goal'), fitCfg(G.g).parts); if (rg.err) { toast(rg.err); return; } update(s => { s.fitGoals = Object.assign({}, s.fitGoals, { [G.g.id]: rg.g }); }, { reward: false }); ui.fitGoalEdit = null; syncFitGroups(); render(); toast('Objetivos guardados'); },
+  deleteFitGroup: async el => { const id = el.dataset.id; if (ui.armed !== 'fg:' + id) { ui.armed = 'fg:' + id; render(); return; } ui.armed = null; const { error } = await cloud.client.from('fit_groups').update({ status: 'cancelled' }).eq('id', id); if (error) toast('No se pudo cancelar'); else { toast('Reto cancelado'); loadFitGroups(); } },
   fitGoalSave: el => { const d = (ui.duels || []).find(x => String(x.id) === el.dataset.id); if (!d) return; const rg = readFitGoal(el.closest('.duel').querySelector('.fit-goal'), fitCfg(d).parts); if (rg.err) { toast(rg.err); return; } update(s => { s.fitGoals = Object.assign({}, s.fitGoals, { [d.id]: rg.g }); }, { reward: false }); ui.fitGoalEdit = null; syncDuels(); render(); toast('Objetivos guardados'); },
   fitGoalOpen: el => { ui.fitGoalEdit = ui.fitGoalEdit === el.dataset.id ? null : el.dataset.id; render(); },
   fitLogOpen: el => { ui.fitLog = ui.fitLog === el.dataset.id ? null : el.dataset.id; render(); },

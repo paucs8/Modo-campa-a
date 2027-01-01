@@ -1838,3 +1838,18 @@ html[data-tone="aventura"] .rank-hero::before,html[data-tone="aventura"] .rank-h
 .mini.them i{background:#F27A2E}
 .fit-table td small.fg{opacity:.5;font-size:11px}
 .fit-table .sin{opacity:.55;font-weight:500}
+
+/* Retos en grupo */
+.fg-t{margin:6px 0 4px;font-size:18px}
+.fg-board{list-style:none;padding:0;margin:8px 0 4px}
+.fg-row{border-top:1px solid rgba(255,255,255,.08)}
+.fg-line{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:inherit;padding:8px 0;text-align:left;cursor:pointer;font:inherit}
+.fg-line[disabled]{cursor:default;opacity:.65}
+.fg-pos{width:18px;text-align:center;font-weight:800;opacity:.8}
+.fg-line .ava,.fg-line img{width:34px;height:34px}
+.fg-name{flex:1;min-width:0}
+.fg-name small{display:block;opacity:.7;font-size:12px}
+.fg-pct{font-size:18px}
+.fg-row.me .fg-name b{color:#CDE59A}
+.fit-table.one th{width:38%}
+.fg-newbtn{margin-top:10px}
