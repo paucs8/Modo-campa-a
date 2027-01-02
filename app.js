@@ -2663,10 +2663,9 @@ const HOME_PANELS = {
   feed: { name: 'Actividad de tus amigos', view: () => viewFeed(3) },
   inv: { name: 'Inventario', view: () => viewInventory() },
   vouchers: { name: 'Invitaciones', view: () => viewMyVouchers(true) },
-  food: { name: 'Nutrición', view: () => viewMacros() },
   np: { name: 'Propósitos del año', view: () => (npJanuary() ? '' : viewNewYear()) },
 };
-const HOME_DEFAULT = ['daily', 'camps', 'food', 'group', 'feed', 'week', 'duels', 'vouchers', 'rank', 'inv', 'np'];
+const HOME_DEFAULT = ['daily', 'camps', 'group', 'feed', 'week', 'duels', 'vouchers', 'rank', 'inv', 'np'];
 const homePanels = () => { const saved = (S.homeOrder || []).filter(k => HOME_PANELS[k]); return [...saved, ...HOME_DEFAULT.filter(k => !saved.includes(k))]; };
 /** Reacciones que te han hecho los demás desde la última vez que miraste. */
 function reactsToMe() {
@@ -4007,12 +4006,11 @@ const PANELS = {
   bank: { name: 'Hucha', view: c => viewBank(c), has: c => !!c.bank },
   boss: { name: 'Jefe final', view: c => viewBoss(c), has: c => !!boss(c) },
   weight: { name: 'Peso', body: true, view: () => viewWeight() },
-  macros: { name: 'Macros', view: () => viewMacros(), has: c => c.tracker === 'body' || c.tpl === 'dieta' },
   history: { name: 'Tus entrenos', body: true, view: () => viewTraining() },
 };
-const PANEL_DEFAULT = ['train', 'check', 'bank', 'plan', 'map', 'routines', 'boss', 'weight', 'macros', 'history'];
+const PANEL_DEFAULT = ['train', 'check', 'bank', 'plan', 'map', 'routines', 'boss', 'weight', 'history'];
 // En Físico los paneles van en tres pestañas para que no sea un lío
-const FTABS = [['entrenar', 'Entrenar', ['train', 'plan', 'routines']], ['progreso', 'Progreso', ['weight', 'history']], ['comida', 'Comida', ['macros']], ['misiones', 'Misiones', ['check', 'map', 'boss']]];
+const FTABS = [['entrenar', 'Entrenar', ['train', 'plan', 'routines']], ['progreso', 'Progreso', ['weight', 'history']], ['misiones', 'Misiones', ['check', 'map', 'boss']]];
 /** Orden de paneles de una campaña: el que guardó, más los nuevos que no conocía, sin los que no aplican. */
 function campaignPanels(c) {
   const fits = k => PANELS[k] && (!PANELS[k].body || c.tracker === 'body') && (!PANELS[k].has || PANELS[k].has(c));
@@ -4122,7 +4120,7 @@ function reuseImages(root, m) {
 const lastPaint = { app: '', nav: '' };
 function render() {
   const campaign = S.campaigns.find(c => c.id === ui.view);
-  if (!campaign && !['shop', 'ranking', 'profile', 'player', 'ideas', 'food'].includes(ui.view) && !S.routines.some(r => 'rt:' + r.id === ui.view)) ui.view = 'home';
+  if (!campaign && !['shop', 'ranking', 'profile', 'player', 'ideas'].includes(ui.view) && !S.routines.some(r => 'rt:' + r.id === ui.view)) ui.view = 'home';
   const y = scroller().scrollTop;
   const nav = document.getElementById('nav');
   if (!S.onboarded) {
